@@ -1,0 +1,58 @@
+{
+  "expo": {
+    "name": "Ability Connect",
+    "slug": "ability-connect",
+    "description": "Follow your registration with the KNUST GIV Office, ask for support and get notified when GIV replies.",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/images/icon.png",
+    "scheme": "abilityconnect",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#f6f8f6",
+    "ios": {
+      "bundleIdentifier": "gh.edu.knust.rail.abilityconnect",
+      "supportsTablet": true,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "gh.edu.knust.rail.abilityconnect",
+      "adaptiveIcon": {
+        "backgroundColor": "#0e4a36",
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "output": "single",
+      "favicon": "./assets/images/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0e4a36",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 120
+        }
+      ],
+      "expo-secure-store",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#177455"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "eas": {}
+    }
+  }
+}

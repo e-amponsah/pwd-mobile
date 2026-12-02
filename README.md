@@ -1,0 +1,85 @@
+# Ability Connect: mobile app
+
+The phone app for KNUST students registered with the **Gender Inclusion and Vulnerability (GIV) Office**. Built by
+the **Responsible AI Lab (RAIL), KNUST**, with Expo (React Native).
+
+Students can:
+
+- see where their registration is up to, what happens next, and GIV's latest message (it updates live);
+- confirm once a semester that their needs haven't changed;
+- send support requests, follow the conversation with GIV, reply and withdraw;
+- get a **notification** on their phone when GIV replies or updates their registration or a request;
+- call, WhatsApp or email the GIV Office, and read about it.
+
+The full registration form stays on the web for now: the app opens the student portal (`pwd-frontend`) for it.
+
+It uses the same backend as the web apps (`pwd-giv-backend`, on Convex) and the same accounts: students sign in with
+their Student ID and password today, and with KNUST single sign-on once UITS connects it.
+
+## Run it
+
+Start the backend first (in `pwd-giv-backend`: `npm run dev`, then `npm run seed:sample`). Then here:
+
+```bash
+npm install
+npm start            # then press a (Android), i (iOS simulator, macOS only) or w (web)
+```
+
+Sign in with a demo student from the backend README (Student ID `20761234`, password `ability2026`).
+
+On a real phone, `127.0.0.1` is the phone itself, so set `EXPO_PUBLIC_CONVEX_URL` in `.env.local` to your
+computer's network address (see [`.env.example`](.env.example)).
+
+| Script                | What it does                                                                   |
+| --------------------- | ------------------------------------------------------------------------------ |
+| `npm start`         | Expo dev server (Expo Go, a development build, or the web)                     |
+| `npm run web`       | The app in a browser (handy for quick checks; phone-only features are skipped) |
+| `npm run typecheck` | Type-check                                                                     |
+| `npm run doctor`    | Expo's project checks                                                          |
+| `npm run icons`     | Rebuild the app icons in `assets/images/`                                    |
+
+## Notifications
+
+Phone notifications use Expo's push service; the backend sends them (`convex/push.ts`). They never include the
+student's details, only "New reply from the GIV Office" and the screen to open.
+
+To receive them:
+
+1. Create the EAS project once: `npx eas-cli@latest init` (adds `extra.eas.projectId` to `app.json`).
+2. Use a **development build**, not Expo Go (Expo Go can't receive push notifications on Android):
+   `npx expo install expo-dev-client`, then `npx eas-cli@latest build --profile development --platform android`.
+3. In the app, on Home or Me, tap **Turn on notifications**.
+
+## Build for testers and the stores
+
+Build profiles are in [`eas.json`](eas.json); put the real Convex deployment URL in each profile first.
+
+- **Testers (Android APK):** `npx eas-cli@latest build --profile preview --platform android`
+- **Play Store / App Store:** `npx eas-cli@latest build --profile production`, then `npx eas-cli@latest submit`.
+  Store accounts (Google Play, Apple Developer) should belong to KNUST or RAIL, not to an individual.
+
+App id: `gh.edu.knust.rail.abilityconnect` (Android and iOS).
+
+## Structure
+
+```
+src/
+  app/          screens (Expo Router): (auth)/sign-in, (tabs)/ Home · Requests · Me, requests/new, requests/[id], about
+  api/          client.ts (backend functions, sign-in storage), live.ts (live data), schema.ts (copy of the contract)
+  auth/         sign-in (Convex Auth)
+  components/   ui.tsx (text, buttons, fields, cards, badges, notices), Logo, NotificationsCard, RequestStatusBadge
+  content/      options.ts and site.ts (copies of the web portal's labels and GIV office details)
+  lib/          notifications, registration rules, dates
+  theme.ts      colours (light and dark), spacing
+```
+
+`src/api/schema.ts`, `src/content/options.ts` and `src/content/site.ts` are copies of the web portal's files, so
+students see the same words on the phone and on the web. Change the master copy first (the backend's
+`src/contract/schema.ts`; the portal's content files), then copy it here.
+
+## Accessibility
+
+- Every control has a screen-reader role and label (TalkBack and VoiceOver); headings are marked as headings.
+- Text follows the phone's font size setting; touch targets are at least 48dp.
+- Colours meet WCAG AA contrast in light and dark mode; statuses use words and icons, not colour alone.
+- New replies and status changes that arrive while the app is open are announced to screen readers.

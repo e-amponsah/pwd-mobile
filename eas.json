@@ -1,0 +1,34 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_CONVEX_URL": "https://REPLACE-WITH-DEV-DEPLOYMENT.convex.cloud",
+        "EXPO_PUBLIC_PORTAL_URL": "https://pwd-rail-k.vercel.app"
+      }
+    },
+    "preview": {
+      "distribution": "internal",
+      "android": { "buildType": "apk" },
+      "env": {
+        "EXPO_PUBLIC_CONVEX_URL": "https://REPLACE-WITH-DEV-DEPLOYMENT.convex.cloud",
+        "EXPO_PUBLIC_PORTAL_URL": "https://pwd-rail-k.vercel.app"
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_CONVEX_URL": "https://REPLACE-WITH-PRODUCTION-DEPLOYMENT.convex.cloud",
+        "EXPO_PUBLIC_PORTAL_URL": "https://pwd-rail-k.vercel.app"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}
