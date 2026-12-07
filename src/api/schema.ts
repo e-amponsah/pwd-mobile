@@ -53,6 +53,11 @@ export const CONDITIONS = [
 
 export const DOCUMENTATION = ['yes', 'no', 'in_progress'] as const;
 
+/** Optional medical report or letter uploads (only when the student says they have one). */
+export const DOCUMENT_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic'] as const;
+export const DOCUMENT_MAX_BYTES = 10 * 1024 * 1024;
+export const DOCUMENT_MAX_FILES = 3;
+
 export const ACADEMIC_SUPPORT = [
   'lecture_notes_early',
   'lecture_recordings',
@@ -101,6 +106,20 @@ export const DEVICES = [
   'sunscreen_hat', // common need for students with albinism
 ] as const;
 
+/** Emotional and mental wellbeing: its own part of the support section, because GIV sees it as a major need. */
+export const EMOTIONAL_SUPPORT = [
+  'counselling',
+  'check_ins',
+  'stress_anxiety',
+  'peer_support',
+  'settling_in',
+  'crisis_contacts',
+] as const;
+
+/**
+ * 'counselling' and 'peer_support' moved to EMOTIONAL_SUPPORT; they stay here only so older registrations still load
+ * (the form moves them across when it opens).
+ */
 export const OTHER_SUPPORT = [
   'counselling',
   'health_services',
@@ -109,6 +128,7 @@ export const OTHER_SUPPORT = [
   'career_support',
   'assistive_tech_training',
 ] as const;
+export const MOVED_TO_EMOTIONAL = ['counselling', 'peer_support'] as const;
 
 export const RELATIONSHIPS = ['parent', 'guardian', 'sibling', 'spouse', 'relative', 'friend', 'personal_assistant', 'other'] as const;
 
@@ -156,6 +176,15 @@ export const contactSchema = z
     }
   });
 
+/** A file the student uploaded. `id` is the Convex storage id; the server checks the student owns it. */
+export const documentFileSchema = z.object({
+  id: z.string().min(1).max(100),
+  name: z.string().trim().min(1).max(200),
+  size: z.number().int().nonnegative(),
+  contentType: z.string().max(100),
+});
+export type DocumentFile = z.infer<typeof documentFileSchema>;
+
 export const disabilitySchema = z
   .object({
     functions: z.partialRecord(z.enum(FUNCTION_AREAS), z.enum(DIFFICULTY_LEVELS)),
@@ -163,6 +192,8 @@ export const disabilitySchema = z
     otherCondition: optionalText,
     description: optionalText,
     documentation: z.enum(DOCUMENTATION, { error: 'Tell us whether you have a medical report or letter' }),
+    /** Uploaded copies of the report or letter. Optional, even when the student has one. */
+    documents: z.array(documentFileSchema).max(DOCUMENT_MAX_FILES, `You can upload up to ${DOCUMENT_MAX_FILES} files`).optional(),
   })
   .superRefine((v, ctx) => {
     if (Object.keys(v.functions).length === 0 && v.conditions.length === 0) {
@@ -180,6 +211,9 @@ export const disabilitySchema = z
 /** Each section has a list to tick and an "Others" box to type anything not listed. `notes` is the student's own words. */
 export const supportSchema = z.object({
   notes: optionalText,
+  /** Optional so registrations sent before this part existed still load. */
+  emotional: z.array(z.enum(EMOTIONAL_SUPPORT)).optional(),
+  emotionalOther: optionalText,
   academic: z.array(z.enum(ACADEMIC_SUPPORT)),
   academicOther: optionalText,
   exams: z.array(z.enum(EXAM_SUPPORT)),
@@ -200,13 +234,13 @@ export const emergencySchema = z.object({
   assistantName: optionalText,
 });
 
+/**
+ * One confirmation: the details are accurate, and GIV may process them ethically and share them only as needed to
+ * arrange the student's support. (GIV replaced the earlier separate sharing choices with this.) Must be true to
+ * submit; typed as boolean so the form can start unticked.
+ */
 export const consentSchema = z.object({
-  // Must be true to submit; typed as boolean so the form can start unticked.
-  shareWithGiv: z.boolean().refine((v) => v, 'You need to agree to this so the GIV Office can see your details'),
-  shareWithFaculty: z.boolean(),
-  shareWithHall: z.boolean(),
-  contactForEvents: z.boolean(),
-  declaration: z.boolean().refine((v) => v, 'Please confirm that your details are correct'),
+  declaration: z.boolean().refine((v) => v, 'Please tick this box to confirm, so GIV can arrange your support'),
 });
 
 export const registrationSchema = z.object({

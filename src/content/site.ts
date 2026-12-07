@@ -7,7 +7,7 @@ export const giv = {
   name: 'Gender Inclusion and Vulnerability Office',
   short: 'GIV Office',
   phone: '+233 24 482 2969',
-  email: 'giv@knust.edu.gh',
+  email: 'giv.knust@gmail.com',
   location: 'Library Mall, Main Campus, KNUST, Kumasi',
   hours: 'Monday to Friday, 8:00 am to 5:00 pm',
   responseTime: 'The office aims to reply within about 24 hours.',

@@ -7,6 +7,7 @@ import type {
   DEVICES,
   DIFFICULTY_LEVELS,
   DOCUMENTATION,
+  EMOTIONAL_SUPPORT,
   EXAM_SUPPORT,
   FUNCTION_AREAS,
   LIVING_SUPPORT,
@@ -18,6 +19,7 @@ import type {
   RequestStatus,
   URGENCY,
 } from '@/api/schema';
+import { MOVED_TO_EMOTIONAL } from '@/api/schema';
 
 /*
  * Human labels for every stored code. Wording is plain English, written
@@ -38,7 +40,7 @@ export const contactMethodLabels: Labels<typeof CONTACT_METHODS> = {
 };
 
 export const residenceLabels: Labels<typeof RESIDENCE_TYPES> = {
-  hall: { label: 'Hall' },
+  hall: { label: 'Hall of Residence' },
   hostel: { label: 'Private hostel' },
   private: { label: 'Rented room or apartment' },
   home: { label: 'Family home, off campus' },
@@ -131,6 +133,15 @@ export const deviceLabels: Labels<typeof DEVICES> = {
   sunscreen_hat: { label: 'Sunscreen and sun protection' },
 };
 
+export const emotionalSupportLabels: Labels<typeof EMOTIONAL_SUPPORT> = {
+  counselling: { label: 'Talking to a counsellor', hint: 'Private sessions with a trained counsellor' },
+  check_ins: { label: 'Regular check-ins', hint: 'A GIV officer checks how you are doing' },
+  stress_anxiety: { label: 'Help with stress, anxiety or low mood' },
+  peer_support: { label: 'Meeting other students with special needs', hint: 'Peer support groups' },
+  settling_in: { label: 'Help settling into university life' },
+  crisis_contacts: { label: 'Knowing who to call in a crisis' },
+};
+
 export const otherSupportLabels: Labels<typeof OTHER_SUPPORT> = {
   counselling: { label: 'Counselling' },
   health_services: { label: 'Health services' },
@@ -165,7 +176,7 @@ export const requestCategoryLabels: Labels<typeof REQUEST_CATEGORIES> = {
   accommodation: { label: 'My room or hall', hint: 'Moving rooms, accessible facilities' },
   assistive_device: { label: 'Devices and technology', hint: 'Getting or repairing a device' },
   mobility_transport: { label: 'Getting around campus', hint: 'Transport, routes, ramps' },
-  counselling: { label: 'Counselling and wellbeing' },
+  counselling: { label: 'Emotional support and counselling' },
   other: { label: 'Others' },
 };
 
@@ -194,7 +205,9 @@ export const options = {
   exams: toOptions(examLabels),
   living: toOptions(livingLabels),
   devices: toOptions(deviceLabels),
-  other: toOptions(otherSupportLabels),
+  emotional: toOptions(emotionalSupportLabels),
+  // Counselling and peer support now live under emotional support; their old codes stay only for older records.
+  other: toOptions(otherSupportLabels).filter((o) => !(MOVED_TO_EMOTIONAL as readonly string[]).includes(o.value)),
   relationships: toOptions(relationshipLabels),
 };
 
