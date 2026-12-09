@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "539271275455",
+    "project_id": "ability-connect",
+    "storage_bucket": "ability-connect.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:539271275455:android:9c7a1cfa72727ef410370a",
+        "android_client_info": {
+          "package_name": "gh.edu.knust.rail.abilityconnect"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAOOrItnDsI0GBzbWAnoFGHaBEtYn674_Q"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

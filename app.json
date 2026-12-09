@@ -52,7 +52,14 @@
       "typedRoutes": true
     },
     "extra": {
-      "eas": {}
+      "eas": {
+        "projectId": "a42951b4-afb2-48df-bddf-87bc76cf2ffe"
+      },
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      }
     }
   }
 }

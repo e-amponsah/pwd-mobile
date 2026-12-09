@@ -1,65 +1,95 @@
-import { Linking, View } from 'react-native';
-import { AppText, Button, Card, Screen } from '@/components/ui';
-import { giv, givPrinciples, givServices } from '@/content/site';
-import { space, useTheme } from '@/theme';
+import { StyleSheet, View } from 'react-native';
+import {
+  ClockIcon,
+  EnvelopeIcon,
+  GlobeIcon,
+  InstagramLogoIcon,
+  MapPinIcon,
+  PhoneIcon,
+  SirenIcon,
+  XLogoIcon,
+} from '@/components/icons';
+import { Logo } from '@/components/Logo';
+import { AppText, ListRow, Screen, Section } from '@/components/ui';
+import { emergencyContacts, giv, givPrinciples, givServices } from '@/content/site';
+import { call, callGiv, emailGiv, openWeb } from '@/lib/links';
+import { radius, space, useTheme } from '@/theme';
 
 /** About the GIV Office: the same content as the web portal's About page (content/site.ts, from giv.knust.edu.gh). */
 export default function About() {
   const t = useTheme();
   return (
-    <Screen edges={[]}>
-      <AppText>{giv.intro}</AppText>
-      <AppText muted>
-        Led by {giv.head.name}, {giv.head.title}.
-      </AppText>
-
-      <Card tone="tint">
-        <AppText variant="small" muted style={{ fontWeight: '600', letterSpacing: 0.5 }}>
-          OUR MISSION
+    <Screen edges={['bottom']}>
+      <View style={[styles.hero, { backgroundColor: t.brand }]}>
+        <Logo size={44} />
+        <AppText variant="title" color={t.onBrand}>
+          {giv.name}
         </AppText>
-        <AppText variant="subheading" color={t.primary}>
+        <AppText variant="small" color={t.onBrandMuted}>
           {giv.mission}
         </AppText>
-        <AppText variant="small" muted style={{ fontWeight: '600', letterSpacing: 0.5, marginTop: space.sm }}>
-          OUR VISION
+      </View>
+
+      <View style={{ gap: space.sm }}>
+        <AppText>{giv.intro}</AppText>
+        <AppText variant="small" muted>
+          Led by {giv.head.name}, {giv.head.title}.
         </AppText>
-        <AppText variant="subheading">{giv.vision}</AppText>
-      </Card>
+      </View>
 
-      <AppText variant="heading">Our mandate</AppText>
-      {givServices.map((s) => (
-        <Card key={s.title}>
-          <AppText variant="subheading">{s.title}</AppText>
-          <AppText muted>{s.body}</AppText>
-        </Card>
-      ))}
+      <Section title="Contact">
+        <ListRow icon={PhoneIcon} title="Call" subtitle={giv.phone} external onPress={callGiv} accessibilityLabel={`Call the GIV Office, ${giv.phone}`} />
+        <ListRow icon={EnvelopeIcon} title="Email" subtitle={giv.email} external onPress={emailGiv} accessibilityLabel={`Email the GIV Office, ${giv.email}`} />
+        <ListRow icon={MapPinIcon} title="Visit" subtitle={giv.location} />
+        <ListRow icon={ClockIcon} title="Opening hours" subtitle={`${giv.hours}. ${giv.responseTime}`} />
+      </Section>
 
-      <AppText variant="heading">Our values</AppText>
-      {givPrinciples.map((p) => (
-        <View key={p.title} style={{ borderLeftWidth: 4, borderLeftColor: t.primary, paddingLeft: space.md, gap: 2 }}>
-          <AppText variant="label">{p.title}</AppText>
-          <AppText muted>{p.body}</AppText>
-        </View>
-      ))}
+      <Section title="In an emergency">
+        {emergencyContacts
+          .filter((c) => c.phone !== giv.phone)
+          .map((c) => (
+            <ListRow
+              key={c.name}
+              icon={SirenIcon}
+              iconTone="danger"
+              title={c.name}
+              subtitle={[c.phone, c.note].filter(Boolean).join(' · ')}
+              external
+              onPress={() => call(c.phone)}
+              accessibilityLabel={`Call ${c.name}, ${c.phone}`}
+            />
+          ))}
+      </Section>
 
-      <AppText variant="heading">Visit or contact us</AppText>
-      <Card>
-        <AppText variant="label">{giv.location}</AppText>
-        <AppText>{giv.hours}</AppText>
-        <AppText muted>{giv.responseTime}</AppText>
-        <Button variant="secondary" icon="call-outline" label={`Call ${giv.phone}`} onPress={() => void Linking.openURL(`tel:${giv.phone.replace(/\s/g, '')}`)} />
-        <Button variant="secondary" icon="mail-outline" label={`Email ${giv.email}`} onPress={() => void Linking.openURL(`mailto:${giv.email}`)} />
-        <Button variant="ghost" icon="globe-outline" label="giv.knust.edu.gh" onPress={() => void Linking.openURL(giv.website)} />
+      <Section title="What the office does">
+        {givServices.map((s) => (
+          <ListRow key={s.title} title={s.title} subtitle={s.body} />
+        ))}
+      </Section>
+
+      <Section title="Values">
+        {givPrinciples.map((p) => (
+          <ListRow key={p.title} title={p.title} subtitle={p.body} />
+        ))}
+      </Section>
+
+      <Section title="Online">
+        <ListRow icon={GlobeIcon} title="Website" subtitle="giv.knust.edu.gh" external onPress={() => openWeb(giv.website)} />
         {giv.social.map((s) => (
-          <Button
+          <ListRow
             key={s.label}
-            variant="ghost"
-            icon={s.label === 'Instagram' ? 'logo-instagram' : 'logo-twitter'}
-            label={`${s.label} ${s.handle}`}
-            onPress={() => void Linking.openURL(s.url)}
+            icon={s.label === 'Instagram' ? InstagramLogoIcon : XLogoIcon}
+            title={s.label}
+            subtitle={s.handle}
+            external
+            onPress={() => openWeb(s.url)}
           />
         ))}
-      </Card>
+      </Section>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  hero: { borderRadius: radius.xl, padding: space.xl, gap: space.md },
+});

@@ -41,3 +41,6 @@ example
 # generated native folders
 /ios
 /android
+
+# Firebase service account key (secret, for EAS push credentials only). google-services.json is fine to commit.
+*-firebase-adminsdk-*.json

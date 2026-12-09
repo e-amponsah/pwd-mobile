@@ -20,8 +20,12 @@ export const NEXT_STEPS: Partial<Record<RegistrationRecord['status'], string>> =
     'Your support is in place. If something is not working, or your needs change, send a request or update your details.',
 };
 
-/** GIV's latest note to the student, if any. */
-export const latestNote = (record: RegistrationRecord) => [...record.history].reverse().find((h) => h.note);
+/** The note the backend adds when the student updates their own details (pwd-giv-backend convex/student.ts). */
+const OWN_UPDATE_NOTE = 'You updated your details.';
+
+/** GIV's latest note to the student, if any (not the student's own "you updated your details" entries). */
+export const latestNote = (record: RegistrationRecord) =>
+  [...record.history].reverse().find((h) => h.note && h.note !== OWN_UPDATE_NOTE);
 
 // ───────── "New reply" badges ─────────
 // Which GIV replies the student has already seen. Only request ids and reply counts are kept, never message content.

@@ -1,18 +1,25 @@
 import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
-import { ApiError, PORTAL_URL } from '@/api/client';
+import { StatusBar } from 'expo-status-bar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ApiError } from '@/api/client';
 import { useAuth } from '@/auth/AuthProvider';
-import { AppText, Button, Notice, Screen, TextField, type TextInputRef } from '@/components/ui';
+import { EyeIcon, EyeSlashIcon } from '@/components/icons';
 import { Logo } from '@/components/Logo';
-import { space, useTheme } from '@/theme';
+import { AppText, Button, IconButton, Notice, TextField, TextLink, type TextInputRef } from '@/components/ui';
+import { giv } from '@/content/site';
+import { haptic } from '@/lib/haptics';
+import { openPortal } from '@/lib/links';
+import { radius, space, useTheme } from '@/theme';
 
 export default function SignIn() {
   const t = useTheme();
+  const insets = useSafeAreaInsets();
   const { login } = useAuth();
   const [studentId, setStudentId] = useState('');
   const [password, setPassword] = useState('');
+  const [show, setShow] = useState(false);
   const [errors, setErrors] = useState<{ studentId?: string; password?: string }>({});
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -24,12 +31,14 @@ export default function SignIn() {
     if (!password) next.password = 'Enter your password.';
     setErrors(next);
     setFormError('');
-    if (Object.keys(next).length) return;
+    if (Object.keys(next).length) return haptic.warning();
     setBusy(true);
     try {
       await login(studentId.trim(), password);
+      haptic.success();
       router.replace('/');
     } catch (e) {
+      haptic.warning();
       setFormError(e instanceof ApiError ? e.message : 'Something went wrong. Please try again.');
     } finally {
       setBusy(false);
@@ -37,74 +46,87 @@ export default function SignIn() {
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Screen edges={['top', 'bottom']}>
-        <View style={[styles.brand, { backgroundColor: t.brand }]}>
-          <Logo size={48} />
-          <AppText variant="small" color="#cfe8dc" style={{ fontWeight: '600', letterSpacing: 1 }}>
-            KNUST · GIV OFFICE
-          </AppText>
-          <AppText variant="title" color="#ffffff">
-            Ability Connect
-          </AppText>
-          <AppText color="#e3f1eb">Follow your registration, ask the GIV Office for support, and see every reply.</AppText>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.brand }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <StatusBar style="light" />
+      <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" bounces={false}>
+        <View style={[styles.brand, { paddingTop: insets.top + space.xxl }]}>
+          <Logo size={56} />
+          <View style={{ gap: space.xs }}>
+            <AppText variant="display" color={t.onBrand}>
+              Ability Connect
+            </AppText>
+            <AppText color={t.onBrandMuted}>Your link to the KNUST {giv.short}</AppText>
+          </View>
         </View>
 
-        <AppText variant="heading">Sign in</AppText>
-        {formError ? (
-          <Notice tone="error" title="Couldn't sign you in">
-            {formError}
-          </Notice>
-        ) : null}
+        <View style={[styles.sheet, { backgroundColor: t.canvas, paddingBottom: insets.bottom + space.xl }]}>
+          <View style={styles.inner}>
+            <View style={{ gap: space.xs }}>
+              <AppText variant="title">Sign in</AppText>
+              <AppText muted>Use the same details as the student portal.</AppText>
+            </View>
 
-        <TextField
-          label="Student ID"
-          hint="The number on your student ID card"
-          value={studentId}
-          onChangeText={setStudentId}
-          keyboardType="number-pad"
-          autoComplete="username"
-          textContentType="username"
-          returnKeyType="next"
-          onSubmitEditing={() => passwordRef.current?.focus()}
-          error={errors.studentId}
-        />
-        <TextField
-          ref={passwordRef}
-          label="Password"
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-          autoComplete="current-password"
-          textContentType="password"
-          returnKeyType="go"
-          onSubmitEditing={submit}
-          error={errors.password}
-        />
-        <Button label={busy ? 'Signing in…' : 'Sign in'} icon="log-in-outline" onPress={submit} busy={busy} />
+            {formError ? (
+              <Notice tone="error" title="Couldn't sign you in">
+                {formError}
+              </Notice>
+            ) : null}
 
-        <View style={{ gap: space.sm }}>
-          <AppText variant="small" muted>
-            Forgotten your password? Contact the GIV Office and an officer will help you.
-          </AppText>
-          <Button
-            variant="ghost"
-            label="About the GIV Office"
-            icon="information-circle-outline"
-            onPress={() => router.push('/about')}
-          />
-          <Button
-            variant="ghost"
-            label="Open the student portal on the web"
-            icon="open-outline"
-            onPress={() => void WebBrowser.openBrowserAsync(PORTAL_URL)}
-          />
+            <TextField
+              label="Student ID"
+              value={studentId}
+              onChangeText={setStudentId}
+              keyboardType="number-pad"
+              autoComplete="username"
+              textContentType="username"
+              returnKeyType="next"
+              placeholder="e.g. 20761234"
+              onSubmitEditing={() => passwordRef.current?.focus()}
+              error={errors.studentId}
+            />
+            <TextField
+              ref={passwordRef}
+              label="Password"
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry={!show}
+              autoComplete="current-password"
+              textContentType="password"
+              returnKeyType="go"
+              onSubmitEditing={submit}
+              error={errors.password}
+              trailing={
+                <IconButton
+                  tone="plain"
+                  icon={show ? EyeSlashIcon : EyeIcon}
+                  label={show ? 'Hide password' : 'Show password'}
+                  onPress={() => setShow((s) => !s)}
+                />
+              }
+            />
+            <Button label={busy ? 'Signing in…' : 'Sign in'} busy={busy} onPress={submit} />
+
+            <AppText variant="small" muted style={{ textAlign: 'center' }}>
+              Forgotten your password? Call the GIV Office on {giv.phone}.
+            </AppText>
+
+            <View style={styles.links}>
+              <TextLink label="About the GIV Office" onPress={() => router.push('/about')} />
+              <AppText muted importantForAccessibility="no">
+                ·
+              </AppText>
+              <TextLink label="Student portal" accessibilityLabel="Open the student portal on the web" onPress={() => openPortal()} />
+            </View>
+          </View>
         </View>
-      </Screen>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  brand: { borderRadius: 24, padding: space.xl, gap: space.sm },
+  brand: { paddingHorizontal: space.xl, paddingBottom: space.xxl + space.lg, gap: space.xl },
+  sheet: { flex: 1, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, marginTop: -space.lg, paddingTop: space.xl },
+  inner: { width: '100%', maxWidth: 520, alignSelf: 'center', paddingHorizontal: space.xl, gap: space.lg },
+  links: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
 });

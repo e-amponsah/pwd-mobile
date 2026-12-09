@@ -112,8 +112,6 @@ export const EMOTIONAL_SUPPORT = [
   'check_ins',
   'stress_anxiety',
   'peer_support',
-  'settling_in',
-  'crisis_contacts',
 ] as const;
 
 /**
@@ -125,7 +123,6 @@ export const OTHER_SUPPORT = [
   'health_services',
   'mentorship',
   'peer_support',
-  'career_support',
   'assistive_tech_training',
 ] as const;
 export const MOVED_TO_EMOTIONAL = ['counselling', 'peer_support'] as const;

@@ -43,12 +43,25 @@ computer's network address (see [`.env.example`](.env.example)).
 Phone notifications use Expo's push service; the backend sends them (`convex/push.ts`). They never include the
 student's details, only "New reply from the GIV Office" and the screen to open.
 
+The app asks for notifications once, on the welcome screens the first time it opens. It asks for no other
+permission: calls and emails open the phone's own apps. Students can change their mind later under **Me**.
+
 To receive them:
 
-1. Create the EAS project once: `npx eas-cli@latest init` (adds `extra.eas.projectId` to `app.json`).
-2. Use a **development build**, not Expo Go (Expo Go can't receive push notifications on Android):
-   `npx expo install expo-dev-client`, then `npx eas-cli@latest build --profile development --platform android`.
-3. In the app, on Home or Me, tap **Turn on notifications**.
+1. The EAS project exists already (`extra.eas.projectId` in `app.json`).
+2. **Android needs Firebase Cloud Messaging (FCM)**, which Expo's push service delivers through. Without it, turning
+   notifications on fails with "Notifications aren't set up in this version of the app yet". Once per app:
+   1. In the [Firebase console](https://console.firebase.google.com), create a project (use a KNUST or RAIL account),
+      then add an **Android app** with the package name `gh.edu.knust.rail.abilityconnect`.
+   2. Download **`google-services.json`** and put it in this folder (next to `app.json`). [`app.config.js`](app.config.js)
+      adds it to the build. EAS only uploads files git tracks, so commit it (Firebase says it is safe to commit), or
+      upload it as an EAS file variable named `GOOGLE_SERVICES_JSON` instead.
+   3. In Firebase: Project settings → Service accounts → **Generate new private key**. This file *is* secret: never
+      commit it.
+   4. Give that key to EAS: `npx eas-cli@latest credentials` → Android → preview (and production) → Google Service
+      Account → **Push notifications (FCM V1)** → upload the key.
+   5. Build a new APK (`npx eas-cli@latest build --profile preview --platform android`).
+3. Use a real phone and a build from EAS, not Expo Go (Expo Go can't receive push notifications on Android).
 
 ## Build for testers and the stores
 
@@ -64,7 +77,7 @@ App id: `gh.edu.knust.rail.abilityconnect` (Android and iOS).
 
 ```
 src/
-  app/          screens (Expo Router): (auth)/sign-in, (tabs)/ Home · Requests · Me, requests/new, requests/[id], about
+  app/          screens (Expo Router): welcome (first open), (auth)/sign-in, (tabs)/ Home · Requests · Me, requests/new, requests/[id], about
   api/          client.ts (backend functions, sign-in storage), live.ts (live data), schema.ts (copy of the contract)
   auth/         sign-in (Convex Auth)
   components/   ui.tsx (text, buttons, fields, cards, badges, notices), Logo, NotificationsCard, RequestStatusBadge

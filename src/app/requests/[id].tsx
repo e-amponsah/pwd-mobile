@@ -1,20 +1,28 @@
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Alert, Platform, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { AccessibilityInfo, Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api, ApiError, fn } from '@/api/client';
 import { useLive } from '@/api/live';
-import { AppText, Button, Card, Loading, Notice, Screen, TextField } from '@/components/ui';
+import { CalendarBlankIcon, categoryIcon, LightningIcon, PaperPlaneRightIcon, PlusIcon, type Icon } from '@/components/icons';
 import { RequestStatusBadge } from '@/components/RequestStatusBadge';
+import { AppText, Button, IconButton, Loading, Notice, TextLink } from '@/components/ui';
 import { labelOf, requestCategoryLabels, urgencyLabels } from '@/content/options';
 import { formatDate, formatDateTime } from '@/lib/dates';
+import { haptic } from '@/lib/haptics';
 import { markSeen } from '@/lib/registration';
-import { radius, space, useTheme } from '@/theme';
+import { font, radius, space, useTheme } from '@/theme';
 
 export default function RequestDetail() {
+  const t = useTheme();
+  const insets = useSafeAreaInsets();
+  const headerHeight = useHeaderHeight();
   const { id, justCreated } = useLocalSearchParams<{ id: string; justCreated?: string }>();
   // Live: a GIV reply or status change appears here without refreshing.
   const live = useLive(fn.getRequest, { id });
   const req = live.data;
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   // Opening the request counts as reading GIV's replies; announce replies that arrive while it's open.
   const seenGiv = useRef<number | null>(null);
@@ -31,138 +39,212 @@ export default function RequestDetail() {
 
   if (live.error && !req) {
     return (
-      <Screen edges={[]}>
+      <View style={{ flex: 1, padding: space.lg, backgroundColor: t.canvas }}>
         <Notice tone="error" title="Request not found">
           {live.error.message}
         </Notice>
-      </Screen>
+      </View>
     );
   }
   if (!req) return <Loading label="Loading your request" />;
   const closed = req.status === 'resolved' || req.status === 'withdrawn';
 
   return (
-    <Screen edges={[]}>
-      {justCreated ? <Notice tone="success">Your request has been sent to the GIV Office.</Notice> : null}
-      <View style={{ gap: space.sm }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+    <KeyboardAvoidingView
+      style={{ flex: 1, backgroundColor: t.canvas }}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? headerHeight : 0}
+    >
+      <Stack.Screen options={{ title: req.id, headerRight: closed ? undefined : () => <WithdrawLink id={req.id} /> }} />
+      <ScrollView
+        ref={scroll}
+        style={{ flex: 1 }}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}
+      >
+        {justCreated ? <Notice tone="success">Sent. GIV will reply here.</Notice> : null}
+
+        <View style={{ gap: space.sm }}>
           <RequestStatusBadge status={req.status} />
-          <AppText variant="small" muted>
-            {req.id}
+          <AppText variant="title">{req.title}</AppText>
+          <View style={styles.chips}>
+            <Chip icon={categoryIcon[req.category]} label={labelOf(requestCategoryLabels, req.category)} />
+            <Chip icon={LightningIcon} label={labelOf(urgencyLabels, req.urgency)} a11y="How soon" />
+            {req.neededBy ? <Chip icon={CalendarBlankIcon} label={`By ${formatDate(req.neededBy)}`} /> : null}
+          </View>
+        </View>
+
+        <View style={[styles.rule, { borderColor: t.line }]}>
+          <AppText variant="caption" muted style={[styles.ruleText, { backgroundColor: t.canvas }]}>
+            Conversation
           </AppText>
         </View>
-        <AppText variant="title">{req.title}</AppText>
+
+        <View style={{ gap: space.md }}>
+          <Message from="student" author="You" at={req.createdAt} body={req.details} />
+          {req.messages.map((m) => (
+            <Message key={m.id} from={m.from} author={m.from === 'giv' ? (m.author ?? 'GIV Office') : 'You'} at={m.at} body={m.body} />
+          ))}
+          {req.messages.every((m) => m.from !== 'giv') && !closed ? (
+            <AppText variant="small" muted style={{ textAlign: 'center' }}>
+              An officer will reply here, usually within a few working days.
+            </AppText>
+          ) : null}
+        </View>
+      </ScrollView>
+
+      <View style={[styles.bar, { backgroundColor: t.surface, borderTopColor: t.line, paddingBottom: Math.max(insets.bottom, space.md) }]}>
+        {closed ? (
+          <View style={{ gap: space.sm }}>
+            <AppText variant="small" muted style={{ textAlign: 'center' }}>
+              {req.status === 'withdrawn' ? 'You withdrew this request.' : 'GIV marked this request as done.'}
+            </AppText>
+            <Button variant="secondary" icon={PlusIcon} label="Start a new request" onPress={() => router.replace('/requests/new')} />
+          </View>
+        ) : (
+          <Composer id={req.id} />
+        )}
       </View>
-
-      <Card>
-        <Detail label="About" value={labelOf(requestCategoryLabels, req.category)} />
-        <Detail label="How soon" value={labelOf(urgencyLabels, req.urgency)} />
-        <Detail label="Needed by" value={req.neededBy ? formatDate(req.neededBy) : 'No date given'} />
-      </Card>
-
-      <View style={{ gap: space.md }}>
-        <AppText variant="heading">Conversation</AppText>
-        <Message from="student" author="You" at={req.createdAt} body={req.details} />
-        {req.messages.map((m) => (
-          <Message key={m.id} from={m.from} author={m.from === 'giv' ? (m.author ?? 'GIV Office') : 'You'} at={m.at} body={m.body} />
-        ))}
-        {req.status === 'withdrawn' ? (
-          <AppText muted style={{ textAlign: 'center' }}>
-            You withdrew this request.
-          </AppText>
-        ) : null}
-      </View>
-
-      {!closed ? <ReplyBox id={req.id} /> : null}
-      {!closed ? <WithdrawButton id={req.id} /> : null}
-    </Screen>
+    </KeyboardAvoidingView>
   );
 }
 
-function Detail({ label, value }: { label: string; value: string }) {
+function Chip({ icon: I, label, a11y }: { icon: Icon; label: string; a11y?: string }) {
+  const t = useTheme();
   return (
-    <View accessible accessibilityLabel={`${label}: ${value}`}>
-      <AppText variant="small" muted>
-        {label}
-      </AppText>
-      <AppText variant="label">{value}</AppText>
+    <View accessible accessibilityLabel={a11y ? `${a11y}: ${label}` : label} style={[styles.chip, { backgroundColor: t.surface, borderColor: t.line }]}>
+      <I size={16} color={t.primary} weight="duotone" />
+      <AppText variant="caption">{label}</AppText>
     </View>
   );
 }
 
 function Message({ from, author, at, body }: { from: 'student' | 'giv'; author: string; at: string; body: string }) {
   const t = useTheme();
-  const giv = from === 'giv';
+  const mine = from === 'student';
   return (
     <View
       accessible
-      accessibilityLabel={`Message from ${author}, ${formatDateTime(at)}. ${body}`}
-      style={{
-        alignSelf: giv ? 'flex-start' : 'flex-end',
-        maxWidth: '88%',
-        borderRadius: radius.lg,
-        padding: space.lg,
-        gap: space.xs,
-        backgroundColor: giv ? t.surface : t.tint,
-        borderWidth: giv ? 1 : 0,
-        borderColor: t.line,
-      }}
+      accessibilityLabel={`${mine ? 'You' : author}, ${formatDateTime(at)}. ${body}`}
+      style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '86%', gap: 4 }}
     >
-      <AppText variant="small" style={{ fontWeight: '600' }}>
-        {author} · {formatDateTime(at)}
+      {!mine ? (
+        <AppText variant="caption" color={t.primary} style={{ fontFamily: font.semibold, marginLeft: space.sm }}>
+          {author}
+        </AppText>
+      ) : null}
+      <View
+        style={[
+          styles.bubble,
+          mine
+            ? { backgroundColor: t.primary, borderBottomRightRadius: 6 }
+            : { backgroundColor: t.surface, borderBottomLeftRadius: 6, borderWidth: StyleSheet.hairlineWidth, borderColor: t.line },
+        ]}
+      >
+        <AppText color={mine ? t.onPrimary : t.ink}>{body}</AppText>
+      </View>
+      <AppText variant="caption" muted style={{ alignSelf: mine ? 'flex-end' : 'flex-start', marginHorizontal: space.sm }}>
+        {formatDateTime(at)}
       </AppText>
-      <AppText>{body}</AppText>
     </View>
   );
 }
 
-function ReplyBox({ id }: { id: string }) {
+/** The reply box, pinned to the bottom like a messaging app. */
+function Composer({ id }: { id: string }) {
+  const t = useTheme();
   const [body, setBody] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const send = async () => {
+    if (!body.trim()) return setError('Write a message before sending.');
+    setBusy(true);
+    setError('');
+    try {
+      await api.sendMessage(id, body);
+      setBody('');
+      haptic.success();
+      AccessibilityInfo.announceForAccessibility('Message sent.');
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Your message was not sent. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
-    <Card>
-      <TextField label="Reply to GIV" value={body} onChangeText={setBody} multiline error={error} />
-      <Button
-        icon="send"
-        label={busy ? 'Sending…' : 'Send'}
-        busy={busy}
-        onPress={async () => {
-          if (!body.trim()) return setError('Write a message before sending.');
-          setBusy(true);
-          setError('');
-          try {
-            await api.sendMessage(id, body);
-            setBody('');
-            AccessibilityInfo.announceForAccessibility('Message sent.');
-          } catch (e) {
-            setError(e instanceof ApiError ? e.message : 'Your message was not sent. Please try again.');
-          } finally {
-            setBusy(false);
-          }
-        }}
-      />
-    </Card>
+    <View style={{ gap: space.xs }}>
+      {error ? (
+        <AppText variant="small" color={t.danger} accessibilityLiveRegion="polite" style={{ fontFamily: font.medium }}>
+          {error}
+        </AppText>
+      ) : null}
+      <View style={styles.composer}>
+        <TextInput
+          accessibilityLabel="Reply to GIV"
+          placeholder="Reply to GIV"
+          placeholderTextColor={t.muted}
+          value={body}
+          onChangeText={(v) => {
+            setBody(v);
+            if (error) setError('');
+          }}
+          multiline
+          maxLength={3000}
+          style={[styles.input, { backgroundColor: t.canvas, borderColor: error ? t.danger : t.line, color: t.ink }]}
+        />
+        <IconButton icon={PaperPlaneRightIcon} label="Send message" onPress={() => void send()} busy={busy} disabled={!body.trim()} />
+      </View>
+    </View>
   );
 }
 
-function WithdrawButton({ id }: { id: string }) {
-  const withdraw = () => void api.withdrawRequest(id).catch(() => {});
+function WithdrawLink({ id }: { id: string }) {
+  const withdraw = () =>
+    void api
+      .withdrawRequest(id)
+      .then(() => haptic.warning())
+      .catch(() => {});
   return (
-    <Button
-      variant="danger"
-      label="Withdraw this request"
-      onPress={() => {
-        const message = 'GIV will stop working on it. You can always send a new request later.';
-        if (Platform.OS === 'web') {
-          if (globalThis.confirm?.(`Withdraw this request? ${message}`)) withdraw();
-          return;
-        }
-        Alert.alert('Withdraw this request?', message, [
-          { text: 'Keep it', style: 'cancel' },
-          { text: 'Withdraw', style: 'destructive', onPress: withdraw },
-        ]);
-      }}
-    />
+    <View style={{ paddingHorizontal: space.xs }}>
+      <TextLink
+        label="Withdraw"
+        accessibilityLabel="Withdraw this request"
+        onPress={() => {
+          const message = 'GIV will stop working on it. You can always send a new request later.';
+          if (Platform.OS === 'web') {
+            if (globalThis.confirm?.(`Withdraw this request? ${message}`)) withdraw();
+            return;
+          }
+          Alert.alert('Withdraw this request?', message, [
+            { text: 'Keep it', style: 'cancel' },
+            { text: 'Withdraw', style: 'destructive', onPress: withdraw },
+          ]);
+        }}
+      />
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  content: { width: '100%', maxWidth: 680, alignSelf: 'center', padding: space.lg, gap: space.xl },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.xs },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: radius.pill, borderWidth: 1, paddingHorizontal: space.md, paddingVertical: 6 },
+  rule: { borderTopWidth: StyleSheet.hairlineWidth, alignItems: 'center', marginVertical: space.xs },
+  ruleText: { marginTop: -10, paddingHorizontal: space.md },
+  bubble: { borderRadius: radius.lg, paddingHorizontal: space.lg, paddingVertical: space.md },
+  bar: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: space.lg, paddingTop: space.md },
+  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, width: '100%', maxWidth: 680, alignSelf: 'center' },
+  input: {
+    flex: 1,
+    minHeight: 48,
+    maxHeight: 140,
+    borderRadius: 24,
+    borderWidth: 1,
+    paddingHorizontal: space.lg,
+    paddingTop: 12,
+    paddingBottom: 12,
+    fontSize: 16,
+    fontFamily: font.regular,
+  },
+});

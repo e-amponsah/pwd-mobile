@@ -8,23 +8,23 @@
       "developmentClient": true,
       "distribution": "internal",
       "env": {
-        "EXPO_PUBLIC_CONVEX_URL": "https://REPLACE-WITH-DEV-DEPLOYMENT.convex.cloud",
-        "EXPO_PUBLIC_PORTAL_URL": "https://pwd-rail-k.vercel.app"
+        "EXPO_PUBLIC_CONVEX_URL": "https://oceanic-finch-605.eu-west-1.convex.cloud",
+        "EXPO_PUBLIC_PORTAL_URL": "https://rail-pwd.vercel.app"
       }
     },
     "preview": {
       "distribution": "internal",
       "android": { "buildType": "apk" },
       "env": {
-        "EXPO_PUBLIC_CONVEX_URL": "https://REPLACE-WITH-DEV-DEPLOYMENT.convex.cloud",
-        "EXPO_PUBLIC_PORTAL_URL": "https://pwd-rail-k.vercel.app"
+        "EXPO_PUBLIC_CONVEX_URL": "https://oceanic-finch-605.eu-west-1.convex.cloud",
+        "EXPO_PUBLIC_PORTAL_URL": "https://rail-pwd.vercel.app"
       }
     },
     "production": {
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_CONVEX_URL": "https://REPLACE-WITH-PRODUCTION-DEPLOYMENT.convex.cloud",
-        "EXPO_PUBLIC_PORTAL_URL": "https://pwd-rail-k.vercel.app"
+        "EXPO_PUBLIC_CONVEX_URL": "https://oceanic-finch-605.eu-west-1.convex.cloud",
+        "EXPO_PUBLIC_PORTAL_URL": "https://rail-pwd.vercel.app"
       }
     }
   },
