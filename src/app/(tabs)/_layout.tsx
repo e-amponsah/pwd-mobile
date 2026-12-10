@@ -3,7 +3,8 @@ import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChatsCircleIcon, HouseIcon, UserCircleIcon, type Icon } from '@/components/icons';
 import { haptic } from '@/lib/haptics';
-import { font, useTheme } from '@/theme';
+import { TEXT_SCALES, useA11y } from '@/a11y/preferences';
+import { font, useTextStyle, useTheme } from '@/theme';
 
 /** The active tab sits in a soft green pill (Material-style), with a filled icon, so it's clear without colour alone. */
 function TabIcon({ icon: I, focused, color }: { icon: Icon; focused: boolean; color: string }) {
@@ -17,6 +18,9 @@ function TabIcon({ icon: I, focused, color }: { icon: Icon; focused: boolean; co
 
 export default function TabsLayout() {
   const t = useTheme();
+  const text = useTextStyle();
+  // Taller with larger text, so the labels are never cut off.
+  const scale = TEXT_SCALES[useA11y().prefs.textScale];
   const insets = useSafeAreaInsets();
   return (
     <Tabs
@@ -28,11 +32,11 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: t.surface,
           borderTopColor: t.line,
-          height: 76 + insets.bottom,
+          height: 60 + 16 * scale + insets.bottom,
           paddingTop: 8,
           paddingBottom: Math.max(insets.bottom, 12),
         },
-        tabBarLabelStyle: { fontFamily: font.medium, fontSize: 12.5, marginTop: 2 },
+        tabBarLabelStyle: { ...text({ fontFamily: font.medium, fontSize: 12.5 }), marginTop: 2 },
         tabBarActiveBackgroundColor: 'transparent',
         sceneStyle: { backgroundColor: t.canvas },
       }}

@@ -1,9 +1,11 @@
 import { Children, forwardRef, Fragment, isValidElement, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -15,7 +17,8 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { haptic } from '@/lib/haptics';
-import { font, fontFor, radius, shadow, space, TOUCH, useTheme, type Palette } from '@/theme';
+import { useA11y } from '@/a11y/preferences';
+import { edge, font, radius, shadow, space, TOUCH, useTextStyle, useTheme, type Palette } from '@/theme';
 import {
   ArrowSquareOutIcon,
   CaretRightIcon,
@@ -46,14 +49,6 @@ const textStyles: Record<TextVariant, TextStyle> = {
   caption: { fontSize: 13, lineHeight: 18, fontFamily: font.medium },
 };
 
-/** Custom fonts on Android ignore fontWeight (or fall back to the system font), so a weight picks the Poppins family. */
-function withFont(style: StyleProp<TextStyle>): TextStyle | undefined {
-  const flat = StyleSheet.flatten(style);
-  if (!flat?.fontWeight) return flat ?? undefined;
-  const { fontWeight, ...rest } = flat;
-  return { ...rest, fontFamily: fontFor(fontWeight) };
-}
-
 export function AppText({
   variant = 'body',
   muted,
@@ -69,11 +64,12 @@ export function AppText({
   children: ReactNode;
 } & Omit<React.ComponentProps<typeof Text>, 'style'>) {
   const t = useTheme();
+  const text = useTextStyle();
   const isHeading = variant === 'display' || variant === 'title' || variant === 'heading';
   return (
     <Text
       accessibilityRole={isHeading ? 'header' : undefined}
-      style={[textStyles[variant], styles.text, { color: color ?? (muted ? t.muted : t.ink) }, withFont(style)]}
+      style={[styles.text, { color: color ?? (muted ? t.muted : t.ink) }, text([textStyles[variant], style])]}
       {...rest}
     >
       {children}
@@ -167,7 +163,7 @@ export function Card({
 }) {
   const t = useTheme();
   const bg = tone === 'tint' ? t.tint : tone === 'brand' ? t.brand : t.surface;
-  return <View style={[styles.card, { backgroundColor: bg }, tone === 'surface' && shadow(t), style]}>{children}</View>;
+  return <View style={[styles.card, { backgroundColor: bg }, tone === 'surface' ? shadow(t) : edge(t), style]}>{children}</View>;
 }
 
 /** A titled group of rows on one rounded surface, like a phone's settings list. */
@@ -318,6 +314,59 @@ export function ListRow({
   );
 }
 
+/** A row with an on/off switch. The whole row is one switch for screen readers, and tapping anywhere on it toggles. */
+export function ToggleRow({
+  icon,
+  title,
+  subtitle,
+  value,
+  onChange,
+  disabled,
+}: {
+  icon?: Icon;
+  title: string;
+  subtitle?: string;
+  value: boolean;
+  onChange: (next: boolean) => void;
+  disabled?: boolean;
+}) {
+  const t = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={title}
+      accessibilityHint={subtitle}
+      accessibilityState={{ checked: value, disabled: !!disabled }}
+      disabled={disabled}
+      onPress={() => {
+        haptic.select();
+        onChange(!value);
+      }}
+      android_ripple={{ color: t.tintStrong }}
+      style={styles.row}
+    >
+      {icon ? <IconTile icon={icon} /> : null}
+      <View style={{ flex: 1, gap: 2 }}>
+        <AppText variant="label">{title}</AppText>
+        {subtitle ? (
+          <AppText variant="small" muted>
+            {subtitle}
+          </AppText>
+        ) : null}
+      </View>
+      <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden pointerEvents="none">
+        <Switch
+          value={value}
+          disabled={disabled}
+          trackColor={{ true: t.primary, false: t.lineStrong }}
+          thumbColor={Platform.OS === 'android' ? (t.high ? t.canvas : '#ffffff') : undefined}
+          ios_backgroundColor={t.lineStrong}
+        />
+      </View>
+    </Pressable>
+  );
+}
+
 /** A label above a value (student record details). The value can be selected and copied. */
 export function InfoRow({ label, value }: { label: string; value: string }) {
   return (
@@ -361,6 +410,8 @@ export function Button({
   style?: StyleProp<ViewStyle>;
 }) {
   const t = useTheme();
+  const text = useTextStyle();
+  const { reduceMotion } = useA11y();
   const c: { bg: string; fg: string; ripple: string } = {
     primary: { bg: t.primary, fg: t.onPrimary, ripple: 'rgba(255,255,255,0.2)' },
     secondary: { bg: t.tint, fg: t.primary, ripple: t.tintStrong },
@@ -385,12 +436,13 @@ export function Button({
       style={({ pressed }) => [
         styles.button,
         compact ? styles.buttonCompact : styles.buttonFull,
-        { backgroundColor: c.bg, opacity: off ? 0.6 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] },
+        { backgroundColor: c.bg, opacity: off ? 0.6 : 1, transform: [{ scale: pressed && !reduceMotion ? 0.98 : 1 }] },
+        variant !== 'primary' && variant !== 'ghost' && edge(t),
         style,
       ]}
     >
       {busy ? <ActivityIndicator color={c.fg} /> : I ? <I size={20} color={c.fg} weight="bold" /> : null}
-      <Text style={[textStyles.label, styles.text, { color: c.fg, fontFamily: font.semibold }]}>{label}</Text>
+      <Text style={[styles.text, { color: c.fg }, text([textStyles.label, { fontFamily: font.semibold }])]}>{label}</Text>
     </Pressable>
   );
 }
@@ -398,6 +450,7 @@ export function Button({
 /** A small text-only action, e.g. "See all". */
 export function TextLink({ label, onPress, accessibilityLabel }: { label: string; onPress: () => void; accessibilityLabel?: string }) {
   const t = useTheme();
+  const { prefs } = useA11y();
   return (
     <Pressable
       accessibilityRole="button"
@@ -406,7 +459,11 @@ export function TextLink({ label, onPress, accessibilityLabel }: { label: string
       hitSlop={8}
       style={({ pressed }) => ({ minHeight: 32, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
     >
-      <AppText variant="label" color={t.primary} style={{ fontFamily: font.semibold }}>
+      <AppText
+        variant="label"
+        color={t.primary}
+        style={{ fontFamily: font.semibold, textDecorationLine: prefs.links === 'underline' ? 'underline' : 'none' }}
+      >
         {label}
       </AppText>
     </Pressable>
@@ -449,6 +506,8 @@ export function IconButton({
 /** The floating "New …" button on list pages: an icon and words, so it is clear for everyone. */
 export function Fab({ label, icon: I, onPress }: { label: string; icon: Icon; onPress: () => void }) {
   const t = useTheme();
+  const text = useTextStyle();
+  const { reduceMotion } = useA11y();
   return (
     <Pressable
       accessibilityRole="button"
@@ -458,10 +517,10 @@ export function Fab({ label, icon: I, onPress }: { label: string; icon: Icon; on
         onPress();
       }}
       android_ripple={{ color: 'rgba(255,255,255,0.2)', borderless: false }}
-      style={({ pressed }) => [styles.fab, { backgroundColor: t.primary, transform: [{ scale: pressed ? 0.97 : 1 }] }, shadow(t, 2)]}
+      style={({ pressed }) => [styles.fab, { backgroundColor: t.primary, transform: [{ scale: pressed && !reduceMotion ? 0.97 : 1 }] }, shadow(t, 2)]}
     >
       <I size={22} color={t.onPrimary} weight="bold" />
-      <Text style={[textStyles.label, styles.text, { color: t.onPrimary, fontFamily: font.semibold }]}>{label}</Text>
+      <Text style={[styles.text, { color: t.onPrimary }, text([textStyles.label, { fontFamily: font.semibold }])]}>{label}</Text>
     </Pressable>
   );
 }
@@ -476,6 +535,7 @@ export const TextField = forwardRef<
   { label: string; hint?: string; error?: string; optional?: boolean; trailing?: ReactNode } & Omit<TextInputProps, 'style'>
 >(function TextField({ label, hint, error, optional, multiline, trailing, onFocus, onBlur, ...input }, ref) {
   const t = useTheme();
+  const text = useTextStyle();
   const [focused, setFocused] = useState(false);
   return (
     <View style={{ gap: 6 }}>
@@ -511,7 +571,7 @@ export const TextField = forwardRef<
             setFocused(false);
             onBlur?.(e);
           }}
-          style={[styles.input, multiline && { paddingTop: space.md, paddingBottom: space.md }, { color: t.ink }]}
+          style={[text(styles.input), multiline && { paddingTop: space.md, paddingBottom: space.md }, { color: t.ink }]}
           {...input}
         />
         {trailing}
@@ -554,7 +614,7 @@ export function Segmented<V extends string>({
     <View
       accessibilityRole={role === 'tab' ? 'tablist' : 'radiogroup'}
       accessibilityLabel={label}
-      style={[styles.segmented, { backgroundColor: t.line }]}
+      style={[styles.segmented, { backgroundColor: t.high ? t.surface : t.line }, edge(t)]}
     >
       {options.map((o) => {
         const on = o.value === value;
@@ -568,9 +628,9 @@ export function Segmented<V extends string>({
               if (!on) haptic.select();
               onChange(o.value);
             }}
-            style={[styles.segment, on && [{ backgroundColor: t.raised }, shadow(t)]]}
+            style={[styles.segment, on && (t.high ? { backgroundColor: t.primary } : [{ backgroundColor: t.raised }, shadow(t)])]}
           >
-            <AppText variant="label" color={on ? t.ink : t.muted} style={{ fontFamily: on ? font.semibold : font.medium, textAlign: 'center' }}>
+            <AppText variant="label" color={on ? (t.high ? t.onPrimary : t.ink) : t.muted} style={{ fontFamily: on ? font.semibold : font.medium, textAlign: 'center' }}>
               {o.label}
             </AppText>
           </Pressable>
@@ -586,6 +646,7 @@ export type BadgeTone = 'neutral' | 'progress' | 'done' | 'muted' | 'new';
 
 export function Badge({ label, tone, icon: I }: { label: string; tone: BadgeTone; icon?: Icon }) {
   const t = useTheme();
+  const text = useTextStyle();
   const c = {
     neutral: { bg: t.tint, fg: t.primary },
     progress: { bg: t.progressTint, fg: t.progress },
@@ -594,9 +655,9 @@ export function Badge({ label, tone, icon: I }: { label: string; tone: BadgeTone
     new: { bg: t.primary, fg: t.onPrimary },
   }[tone];
   return (
-    <View style={[styles.badge, { backgroundColor: c.bg }]}>
+    <View style={[styles.badge, { backgroundColor: c.bg }, tone !== 'new' && t.high && { borderWidth: 1, borderColor: c.fg }]}>
       {I ? <I size={14} color={c.fg} weight="bold" /> : null}
-      <Text style={[textStyles.caption, styles.text, { color: c.fg, fontFamily: font.semibold }]}>{label}</Text>
+      <Text style={[styles.text, { color: c.fg }, text([textStyles.caption, { fontFamily: font.semibold }])]}>{label}</Text>
     </View>
   );
 }
@@ -623,7 +684,7 @@ export function Notice({
     <View
       accessibilityRole={tone === 'error' ? 'alert' : undefined}
       accessibilityLiveRegion="polite"
-      style={[styles.notice, { backgroundColor: c.bg }]}
+      style={[styles.notice, { backgroundColor: c.bg }, edge(t)]}
     >
       <I size={22} color={c.accent} weight="fill" />
       <View style={{ flex: 1, gap: 2 }}>

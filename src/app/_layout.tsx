@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { useColorScheme } from 'react-native';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, router, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -8,20 +7,30 @@ import { Poppins_400Regular } from '@expo-google-fonts/poppins/400Regular';
 import { Poppins_500Medium } from '@expo-google-fonts/poppins/500Medium';
 import { Poppins_600SemiBold } from '@expo-google-fonts/poppins/600SemiBold';
 import { Poppins_700Bold } from '@expo-google-fonts/poppins/700Bold';
+import { AtkinsonHyperlegible_400Regular } from '@expo-google-fonts/atkinson-hyperlegible/400Regular';
+import { AtkinsonHyperlegible_700Bold } from '@expo-google-fonts/atkinson-hyperlegible/700Bold';
 import { ConvexAuthProvider } from '@convex-dev/auth/react';
+import { A11yProvider, PreferenceSync, useA11y } from '@/a11y/preferences';
 import { authApi, convex, tokenStorage } from '@/api/client';
 import { AuthProvider, useAuth } from '@/auth/AuthProvider';
 import { Loading } from '@/components/ui';
 import { useNotificationRouting } from '@/lib/notificationRouting';
 import { registerIfAllowed } from '@/lib/notifications';
 import { hasWelcomed } from '@/lib/welcome';
-import { font, useTheme } from '@/theme';
+import { font, useTextStyle, useTheme } from '@/theme';
 
 // Keep the splash screen up until Poppins is ready, so text never jumps from one font to another.
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function RootLayout() {
-  const [loaded, failed] = useFonts({ Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold, Poppins_700Bold });
+  const [loaded, failed] = useFonts({
+    Poppins_400Regular,
+    Poppins_500Medium,
+    Poppins_600SemiBold,
+    Poppins_700Bold,
+    AtkinsonHyperlegible_400Regular,
+    AtkinsonHyperlegible_700Bold,
+  });
   const ready = loaded || !!failed;
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync().catch(() => {});
@@ -29,20 +38,21 @@ export default function RootLayout() {
   if (!ready) return null;
 
   return (
-    <ConvexAuthProvider client={convex} api={authApi} storage={tokenStorage} ambientSignIns={[]}>
-      <AuthProvider>
-        <AppTheme>
-          <Routes />
-        </AppTheme>
-      </AuthProvider>
-    </ConvexAuthProvider>
+    <A11yProvider>
+      <ConvexAuthProvider client={convex} api={authApi} storage={tokenStorage} ambientSignIns={[]}>
+        <AuthProvider>
+          <AppTheme>
+            <Routes />
+          </AppTheme>
+        </AuthProvider>
+      </ConvexAuthProvider>
+    </A11yProvider>
   );
 }
 
 function AppTheme({ children }: { children: React.ReactNode }) {
-  const scheme = useColorScheme();
   const t = useTheme();
-  const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
+  const base = t.scheme === 'dark' ? DarkTheme : DefaultTheme;
   return (
     <ThemeProvider
       value={{
@@ -56,20 +66,23 @@ function AppTheme({ children }: { children: React.ReactNode }) {
         },
       }}
     >
-      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      <StatusBar style={t.scheme === 'dark' ? 'light' : 'dark'} />
       {children}
     </ThemeProvider>
   );
 }
 
-/** Signed out, everything leads to Sign in; About is open too, when opened from Sign in. */
-const openWhenSignedOut = (pathname: string) => pathname === '/sign-in' || (pathname === '/about' && router.canGoBack());
+/** Signed out, everything leads to Sign in; About and Accessibility are open too, when opened from Sign in. */
+const openWhenSignedOut = (pathname: string) =>
+  pathname === '/sign-in' || ((pathname === '/about' || pathname === '/accessibility') && router.canGoBack());
 
 /** Pages a student can be on before the first-open welcome is done (the welcome itself, and where it leads). */
 const openBeforeWelcome = (pathname: string) => pathname === '/welcome' || openWhenSignedOut(pathname);
 
 function Routes() {
   const t = useTheme();
+  const text = useTextStyle();
+  const { reduceMotion } = useA11y();
   const { status } = useAuth();
   const pathname = usePathname();
   const signedIn = status === 'signed-in';
@@ -89,26 +102,31 @@ function Routes() {
   if (status === 'loading' || welcomed === null) return <Loading label="Checking your sign-in" />;
 
   return (
+    <>
+    {signedIn ? <PreferenceSync /> : null}
     <Stack
       screenOptions={{
         headerBackTitle: 'Back',
         headerShadowVisible: false,
         headerStyle: { backgroundColor: t.canvas },
         headerTintColor: t.primary,
-        headerTitleStyle: { fontFamily: font.semibold, fontSize: 17, color: t.ink },
+        headerTitleStyle: { ...text({ fontFamily: font.semibold, fontSize: 17 }), color: t.ink } as { fontFamily: string; fontSize: number; color: string },
         contentStyle: { backgroundColor: t.canvas },
+        animation: reduceMotion ? 'none' : 'default',
       }}
     >
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="requests/new" options={{ title: 'New request', presentation: 'modal' }} />
+        <Stack.Screen name="requests/new" options={{ title: 'New request', presentation: 'modal', animation: reduceMotion ? 'none' : undefined }} />
         <Stack.Screen name="requests/[id]" options={{ title: 'Request' }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
-        <Stack.Screen name="welcome" options={{ headerShown: false, animation: 'fade' }} />
+        <Stack.Screen name="welcome" options={{ headerShown: false, animation: reduceMotion ? 'none' : 'fade' }} />
         <Stack.Screen name="(auth)/sign-in" options={{ headerShown: false }} />
       </Stack.Protected>
       <Stack.Screen name="about" options={{ title: 'GIV Office' }} />
+      <Stack.Screen name="accessibility" options={{ title: 'Accessibility' }} />
     </Stack>
+    </>
   );
 }

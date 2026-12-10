@@ -74,7 +74,7 @@ App id: `gh.edu.knust.rail.abilityconnect` (Android and iOS).
 
 ```
 src/
-  app/          screens (Expo Router): welcome (first open), (auth)/sign-in, (tabs)/ Home · Requests · Me, requests/new, requests/[id], about
+  app/          screens (Expo Router): welcome (first open), (auth)/sign-in, accessibility, (tabs)/ Home · Requests · Me, requests/new, requests/[id], about
   api/          client.ts (backend functions, sign-in storage), live.ts (live data), schema.ts (copy of the contract)
   auth/         sign-in (Convex Auth)
   components/   ui.tsx (text, buttons, fields, cards, badges, notices), Logo, NotificationsCard, RequestStatusBadge
@@ -93,3 +93,10 @@ students see the same words on the phone and on the web. Change the master copy 
 - Text follows the phone's font size setting; touch targets are at least 48dp.
 - Colours meet WCAG AA contrast in light and dark mode; statuses use words and icons, not colour alone.
 - New replies and status changes that arrive while the app is open are announced to screen readers.
+- **Accessibility settings** (Me → Accessibility, or the button on Sign in), the same as the web portal's panel:
+  text size (4 steps, on top of the phone's own), light/dark, high contrast, easy-read font (Atkinson Hyperlegible),
+  wider spacing, underlined links and reduce motion (also follows the phone's own setting). Code: `src/a11y/`.
+  Saved on the phone and, once signed in, to the student's account (`student:savePreferences`), so they apply on
+  the web too. Settings changed on the phone before signing in win over the account's.
+- **Listen** (read aloud) on Home and on each request, with the phone's own voice (`expo-speech`, no permission).
+- Speaking instead of typing uses the microphone on the phone's keyboard, so the app needs no microphone permission.

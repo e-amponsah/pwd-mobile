@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError } from '@/api/client';
 import { useAuth } from '@/auth/AuthProvider';
-import { EyeIcon, EyeSlashIcon } from '@/components/icons';
+import { EyeIcon, EyeSlashIcon, PersonSimpleCircleIcon } from '@/components/icons';
 import { Logo } from '@/components/Logo';
 import { AppText, Button, IconButton, Notice, TextField, TextLink, type TextInputRef } from '@/components/ui';
 import { giv } from '@/content/site';
@@ -49,8 +49,20 @@ export default function SignIn() {
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.brand }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <StatusBar style="light" />
       <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" bounces={false}>
-        <View style={[styles.brand, { paddingTop: insets.top + space.xxl }]}>
-          <Logo size={56} />
+        <View style={[styles.brand, { paddingTop: insets.top + space.lg }]}>
+          <View style={styles.brandTop}>
+            <Logo size={56} />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Accessibility settings"
+              accessibilityHint="Text size, contrast, easy-read font and more"
+              onPress={() => router.push('/accessibility' as never)}
+              hitSlop={4}
+              style={({ pressed }) => [styles.a11y, { backgroundColor: pressed ? 'rgba(255,255,255,0.24)' : 'rgba(255,255,255,0.14)' }]}
+            >
+              <PersonSimpleCircleIcon size={26} color={t.onBrand} weight="bold" />
+            </Pressable>
+          </View>
           <View style={{ gap: space.xs }}>
             <AppText variant="display" color={t.onBrand}>
               Ability Connect
@@ -126,6 +138,8 @@ export default function SignIn() {
 
 const styles = StyleSheet.create({
   brand: { paddingHorizontal: space.xl, paddingBottom: space.xxl + space.lg, gap: space.xl },
+  brandTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: space.md },
+  a11y: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   sheet: { flex: 1, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, marginTop: -space.lg, paddingTop: space.xl },
   inner: { width: '100%', maxWidth: 520, alignSelf: 'center', paddingHorizontal: space.xl, gap: space.lg },
   links: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },

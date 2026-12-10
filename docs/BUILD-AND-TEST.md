@@ -35,7 +35,7 @@ The [testing checklist](#testing-checklist) applies to every stage. If something
 
 - Add or update packages only with `npx expo install <package>`. Plain `npm install <package>` can pull versions
   that don't match Expo.
-- Before building, `package.json` must show `"expo": "~58.1.0"`. Run `npx expo install --check`: it must say
+- Before building, `package.json` must show `"expo": "~58.1.x"` (any 58.1 version). Run `npx expo install --check`: it must say
   *Dependencies are up to date*.
 - Run `npm run typecheck` before every build; it must show no errors.
 
@@ -228,6 +228,10 @@ the phone model and what you did.
       name; the step tracker reads e.g. "Step 2 of 4"; a new GIV reply is announced.
 - [ ] **Largest text size** in the phone's settings: nothing is cut off or overlapping; pages scroll.
 - [ ] **Dark mode**: everything readable.
+- [ ] **Accessibility settings** (Me → Accessibility, and the button on Sign in): each text size, light/dark, high
+      contrast, easy-read font, wider spacing, underlined links and reduce motion change the whole app.
+- [ ] Change a setting in the app, then sign in to the web portal: the same setting applies there.
+- [ ] **Listen** on Home and on a request reads it aloud; Stop stops it.
 - [ ] Every button is easy to hit with one thumb.
 
 **Problems**
@@ -240,7 +244,7 @@ the phone model and what you did.
 
 | Problem | Fix |
 |---|---|
-| Build fails at **"Bundle JavaScript"** | Package versions slipped. Check `package.json` shows `"expo": "~58.1.0"`, `"convex": "^1.51.0"`, `"@convex-dev/auth": "^2.1.0"`; fix them, `npm install`, then `npx expo install --check`. Reproduce locally with `npx expo export --platform android`. |
+| Build fails at **"Bundle JavaScript"** | Package versions slipped. Check `package.json` shows `"expo": "~58.1.x"` (any 58.1 version), `"convex": "^1.51.0"`, `"@convex-dev/auth": "^2.1.0"`; fix them, `npm install`, then `npx expo install --check`. Reproduce locally with `npx expo export --platform android`. |
 | *"Notifications aren't set up in this version of the app yet"* | Firebase is missing from the Android build: see stage 2, then build again. |
 | Notifications turned on but never arrive | Check the FCM V1 key is uploaded for that profile (`npx eas-cli@latest credentials`), and that the phone isn't in battery saver or Do Not Disturb. |
 | Firebase rejects the package name | Type `gh.edu.knust.rail.abilityconnect` by hand; a pasted space or hidden character causes this. |

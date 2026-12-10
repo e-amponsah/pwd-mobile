@@ -3,6 +3,7 @@ import { AccessibilityInfo, Alert, KeyboardAvoidingView, Platform, ScrollView, S
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ReadAloud } from '@/a11y/ReadAloud';
 import { api, ApiError, fn } from '@/api/client';
 import { useLive } from '@/api/live';
 import { CalendarBlankIcon, categoryIcon, LightningIcon, PaperPlaneRightIcon, PlusIcon, type Icon } from '@/components/icons';
@@ -12,7 +13,7 @@ import { labelOf, requestCategoryLabels, urgencyLabels } from '@/content/options
 import { formatDate, formatDateTime } from '@/lib/dates';
 import { haptic } from '@/lib/haptics';
 import { markSeen } from '@/lib/registration';
-import { font, radius, space, useTheme } from '@/theme';
+import { font, radius, space, useTextStyle, useTheme } from '@/theme';
 
 export default function RequestDetail() {
   const t = useTheme();
@@ -74,6 +75,15 @@ export default function RequestDetail() {
             {req.neededBy ? <Chip icon={CalendarBlankIcon} label={`By ${formatDate(req.neededBy)}`} /> : null}
           </View>
         </View>
+
+        <ReadAloud
+          label="Listen to the conversation"
+          text={[
+            req.title,
+            `You wrote: ${req.details}`,
+            ...req.messages.map((m) => `${m.from === 'giv' ? (m.author ?? 'The GIV Office') : 'You'} wrote: ${m.body}`),
+          ].join('. ')}
+        />
 
         <View style={[styles.rule, { borderColor: t.line }]}>
           <AppText variant="caption" muted style={[styles.ruleText, { backgroundColor: t.canvas }]}>
@@ -154,6 +164,7 @@ function Message({ from, author, at, body }: { from: 'student' | 'giv'; author: 
 /** The reply box, pinned to the bottom like a messaging app. */
 function Composer({ id }: { id: string }) {
   const t = useTheme();
+  const text = useTextStyle();
   const [body, setBody] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -191,7 +202,7 @@ function Composer({ id }: { id: string }) {
           }}
           multiline
           maxLength={3000}
-          style={[styles.input, { backgroundColor: t.canvas, borderColor: error ? t.danger : t.line, color: t.ink }]}
+          style={[text(styles.input), { backgroundColor: t.canvas, borderColor: error ? t.danger : t.line, color: t.ink }, t.high && { borderWidth: 1.5 }]}
         />
         <IconButton icon={PaperPlaneRightIcon} label="Send message" onPress={() => void send()} busy={busy} disabled={!body.trim()} />
       </View>

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
+import { TEXT_SCALES, useA11y } from '@/a11y/preferences';
+import { ReadAloud } from '@/a11y/ReadAloud';
 import { api, ApiError, fn } from '@/api/client';
 import { useLive } from '@/api/live';
 import type { RegistrationRecord } from '@/api/schema';
@@ -140,6 +142,9 @@ const STAGES = [
 
 function StatusCard({ record }: { record: RegistrationRecord }) {
   const t = useTheme();
+  const { prefs } = useA11y();
+  // With larger text, four labels don't fit side by side: show the dots, then one line saying where they are.
+  const roomy = TEXT_SCALES[prefs.textScale] < 1.25;
   if (record.status === 'draft') {
     return (
       <View style={[styles.hero, { backgroundColor: t.brand }]}>
@@ -188,19 +193,27 @@ function StatusCard({ record }: { record: RegistrationRecord }) {
                 </View>
                 <View style={[styles.bar, { backgroundColor: i === STAGES.length - 1 ? 'transparent' : i < current ? t.gold : 'rgba(255,255,255,0.22)' }]} />
               </View>
-              <AppText variant="caption" color={i <= current ? t.onBrand : t.onBrandMuted} style={{ textAlign: 'center', fontFamily: now ? font.semibold : font.medium }}>
-                {s.label}
-              </AppText>
+              {roomy ? (
+                <AppText variant="caption" color={i <= current ? t.onBrand : t.onBrandMuted} style={{ textAlign: 'center', fontFamily: now ? font.semibold : font.medium }}>
+                  {s.label}
+                </AppText>
+              ) : null}
             </View>
           );
         })}
       </View>
 
+      {!roomy ? (
+        <AppText variant="caption" color={t.onBrand} importantForAccessibility="no">
+          Step {current + 1} of {STAGES.length}: {STAGES[current]?.label}
+        </AppText>
+      ) : null}
       {NEXT_STEPS[record.status] ? (
         <AppText variant="small" color={t.onBrandMuted}>
           {NEXT_STEPS[record.status]}
         </AppText>
       ) : null}
+      <ReadAloud variant="onBrand" text={`Your registration: ${label}. ${NEXT_STEPS[record.status] ?? ''}`} />
     </View>
   );
 }

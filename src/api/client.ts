@@ -70,6 +70,9 @@ export const fn = {
   withdrawRequest: m<{ id: string }, SupportRequest>('student:withdrawRequest'),
   saveExpoPush: m<{ token: string }, null>('notifications:saveExpoPush'),
   removePush: m<{ endpoint: string }, null>('notifications:remove'),
+  // Accessibility settings, shared with the web portal (same names and values).
+  getPreferences: q<None, { preferences: Record<string, string> | null }>('student:getPreferences'),
+  savePreferences: m<{ preferences: Record<string, string> }, { preferences: Record<string, string> }>('student:savePreferences'),
 } satisfies Record<string, FunctionReference<'query' | 'mutation' | 'action'>>;
 
 /** Turns a backend error into an ApiError with a message that is safe to show. */
@@ -107,4 +110,6 @@ export const api = {
   withdrawRequest: (id: string) => call(() => convex.mutation(fn.withdrawRequest, { id })),
   saveExpoPush: (token: string) => call(() => convex.mutation(fn.saveExpoPush, { token })),
   removePush: (endpoint: string) => call(() => convex.mutation(fn.removePush, { endpoint })),
+  getPreferences: () => call(() => convex.query(fn.getPreferences, none)),
+  savePreferences: (preferences: Record<string, string>) => call(() => convex.mutation(fn.savePreferences, { preferences })),
 };
