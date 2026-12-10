@@ -65,11 +65,8 @@ To receive them:
 
 ## Build for testers and the stores
 
-Build profiles are in [`eas.json`](eas.json); put the real Convex deployment URL in each profile first.
-
-- **Testers (Android APK):** `npx eas-cli@latest build --profile preview --platform android`
-- **Play Store / App Store:** `npx eas-cli@latest build --profile production`, then `npx eas-cli@latest submit`.
-  Store accounts (Google Play, Apple Developer) should belong to KNUST or RAIL, not to an individual.
+**Follow [docs/BUILD-AND-TEST.md](docs/BUILD-AND-TEST.md)**: step by step from a quick check in Expo Go to Android
+and iPhone test builds and the Play Store and App Store, with a testing checklist and troubleshooting.
 
 App id: `gh.edu.knust.rail.abilityconnect` (Android and iOS).
 
