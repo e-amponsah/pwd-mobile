@@ -105,6 +105,10 @@ students see the same words on the phone and on the web. Change the master copy 
   check. The recording goes to GIV with the answer (staff can listen if the words come out wrong), and the student
   can play or delete it. This needs the **microphone permission**, so the app must be rebuilt (a new development or
   EAS build) after pulling this change; Expo Go already has it. The phone keyboard's own dictation still works too.
+  **Live preview** (`expo-speech-recognition`, Android 13+ and iOS): the words appear while the student speaks, and the
+  same native session saves the recording (WAV) that goes to Gemini and GIV. Gemini's text replaces the preview when
+  they stop (the preview is used if Gemini fails). It's a native module, so it needs a new development or EAS build;
+  older builds, older Android and the web record without the preview.
 - **Ask a question** (Home): a chat with the assistant, a Gemini chatbot that answers general questions about GIV,
   support and the app. It can't see the student's records. The conversation is shared with the web portal, can be
   cleared, and each answer has **Listen**.

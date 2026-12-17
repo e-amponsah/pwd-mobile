@@ -9,7 +9,7 @@ import { useLive } from '@/api/live';
 import { CalendarBlankIcon, categoryIcon, LightningIcon, MicrophoneIcon, PaperPlaneRightIcon, PlusIcon, type Icon } from '@/components/icons';
 import { RequestStatusBadge } from '@/components/RequestStatusBadge';
 import { AppText, Button, IconButton, Loading, Notice, TextLink } from '@/components/ui';
-import { formatDuration, PlayRecording, RecordingBar, useVoiceNotes, VoiceNoteList } from '@/components/VoiceNotes';
+import { formatDuration, LivePreview, PlayRecording, RecordingBar, useVoiceNotes, VoiceNoteList } from '@/components/VoiceNotes';
 import { VOICE_NOTE_MAX_PER_MESSAGE, type VoiceNote } from '@/api/schema';
 import { labelOf, requestCategoryLabels, urgencyLabels } from '@/content/options';
 import { formatDate, formatDateTime } from '@/lib/dates';
@@ -221,6 +221,7 @@ function Composer({ id }: { id: string }) {
         </AppText>
       ) : null}
       <VoiceNoteList v={voice} notes={voiceNotes} fieldLabel="your reply" />
+      <LivePreview v={voice} />
       {voice.phase === 'recording' ? (
         <RecordingBar v={voice} fieldLabel="your reply" />
       ) : (
