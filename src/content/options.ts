@@ -54,7 +54,7 @@ export const functionLabels: Labels<typeof FUNCTION_AREAS> = {
   self_care: { label: 'Self-care', hint: 'Such as washing or dressing' },
   communicating: { label: 'Communicating', hint: 'Understanding others or being understood' },
   upper_body: { label: 'Using your hands or arms', hint: 'Such as writing or lifting' },
-  psychosocial: { label: 'Managing anxiety, low mood or stress' },
+  psychosocial: { label: 'Managing anxiety or stress' },
 };
 
 export const difficultyLabels: Labels<typeof DIFFICULTY_LEVELS> = {
@@ -136,7 +136,7 @@ export const deviceLabels: Labels<typeof DEVICES> = {
 export const emotionalSupportLabels: Labels<typeof EMOTIONAL_SUPPORT> = {
   counselling: { label: 'Talking to a counsellor', hint: 'Private sessions with a trained counsellor' },
   check_ins: { label: 'Regular check-ins', hint: 'A GIV officer checks how you are doing' },
-  stress_anxiety: { label: 'Help with stress, anxiety or low mood' },
+  stress_anxiety: { label: 'Help with stress or anxiety' },
   peer_support: { label: 'Meeting other students with special needs', hint: 'Peer support groups' },
 };
 
