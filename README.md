@@ -100,12 +100,11 @@ students see the same words on the phone and on the web. Change the master copy 
   Saved on the phone and, once signed in, to the student's account (`student:savePreferences`), so they apply on
   the web too. Settings changed on the phone before signing in win over the account's.
 - **Listen** (read aloud) on Home and on each request, with the phone's own voice (`expo-speech`, no permission).
-- **Record your answer** on a new request and in replies (`src/components/VoiceNotes.tsx`, `expo-audio`): the
-  student speaks, the backend turns the recording into text with Google Gemini, and the words are added to the box to
-  check. The recording goes to GIV with the answer (staff can listen if the words come out wrong), and the student
-  can play or delete it. This needs the **microphone permission**, so the app must be rebuilt (a new development or
-  EAS build) after pulling this change; Expo Go already has it. The phone keyboard's own dictation still works too.
-  **Live preview** (`expo-speech-recognition`, Android 13+ and iOS): the words appear while the student speaks, and the
-  same native session saves the recording (WAV) that goes to Gemini and GIV. Gemini's text replaces the preview when
-  they stop (the preview is used if Gemini fails). It's a native module, so it needs a new development or EAS build;
-  older builds, older Android and the web record without the preview.
+- **Record your answer** on a new request and in replies (`src/components/VoiceNotes.tsx`): the phone's own speech
+  recognition (`expo-speech-recognition`, Android 13+ and iOS) shows the words live and puts them in the box the
+  moment the student stops; the same native session saves the recording (WAV), which is uploaded in the background
+  and goes to GIV with the answer (staff can listen if any words come out wrong). The student can play or delete it.
+  No outside transcription service is used. Older phones, the web and builds without the module record with
+  `expo-audio` only: GIV gets the recording and the student types the words (or uses the keyboard's microphone).
+  Recording needs the **microphone permission** (and speech recognition on iOS), so native changes need a new
+  development or EAS build.

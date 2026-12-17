@@ -59,8 +59,8 @@ export const DOCUMENT_MAX_BYTES = 10 * 1024 * 1024;
 export const DOCUMENT_MAX_FILES = 3;
 
 /**
- * Voice notes: when a student speaks an answer instead of typing it, the recording is kept and Gemini turns it into
- * text for the field. GIV staff can play the recording in case the text is wrong. Types are what browsers
+ * Voice notes: when a student speaks an answer instead of typing it, the phone or browser turns the speech into text
+ * live and the recording is kept. GIV staff can play the recording in case the text is wrong. Types are what browsers
  * (MediaRecorder: WebM/Opus, or MP4/AAC on Safari) and the Expo app (M4A/AAC) record.
  */
 export const VOICE_NOTE_TYPES = [
@@ -206,7 +206,7 @@ export const documentFileSchema = z.object({
 export type DocumentFile = z.infer<typeof documentFileSchema>;
 
 /**
- * A recording the student made instead of typing. `id` comes from `voice:transcribe`; the server checks the student
+ * A recording the student made instead of typing. `id` comes from `voice:save`; the server checks the student
  * owns it and fills in the rest from its own records (never what the app claims).
  */
 export const voiceNoteSchema = z.object({
@@ -214,7 +214,7 @@ export const voiceNoteSchema = z.object({
   /** The registration answer it was spoken into, as a path, e.g. "support.examsOther". */
   field: z.string().max(60).optional(),
   durationMs: z.number().int().nonnegative(),
-  /** What Gemini heard. The student may have edited the text in the field afterwards. */
+  /** What the phone or browser heard live. The student may have edited the text in the field afterwards. */
   transcript: z.string().max(10_000).optional(),
 });
 export type VoiceNote = z.infer<typeof voiceNoteSchema>;

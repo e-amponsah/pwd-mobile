@@ -20,16 +20,16 @@ import { haptic } from '@/lib/haptics';
 import { font, radius, space, useTheme } from '@/theme';
 
 /*
- * "Record your answer": the student speaks instead of typing. The recording is uploaded, the backend turns it into
- * text with Gemini (voice:transcribe) and the words are added to the box for the student to check. The recording
- * goes to GIV with the answer, so staff can listen if the words come out wrong; the student sees each one and can
- * play or delete it. Same behaviour as the web portal (pwd-frontend/src/a11y/voice.tsx).
+ * "Record your answer": the student speaks instead of typing. The phone's own speech recognition shows the words as
+ * they are spoken, and they go into the box the moment the student presses Stop. The recording is then saved in the
+ * background (voice:save, with the words) and goes to GIV with the answer, so staff can listen if any words came out
+ * wrong; the student sees each one and can play or delete it. Nothing waits for a server to transcribe anything.
+ * Same behaviour as the web portal (pwd-frontend/src/a11y/voice.tsx).
  *
- * Live preview: where the phone can (Android 13+ and iOS, with expo-speech-recognition in the build), one native
- * session both shows the words as they are spoken and saves the recording (WAV, 16 kHz mono, about 2 MB a minute).
- * That same recording then goes to Gemini and GIV, as before. The preview is only a preview: Gemini's more careful
- * text is what goes into the box, unless Gemini fails, when the preview is used rather than nothing. Elsewhere
- * (older Android, web, or a build made before the module was added) it records with expo-audio, without a preview.
+ * Where the phone can (Android 13+ and iOS, with expo-speech-recognition in the build), one native session both
+ * recognises the words and saves the recording (WAV, 16 kHz mono, about 2 MB a minute). Elsewhere (older Android,
+ * web, or a build made before the module was added) it records with expo-audio, without words: the student types
+ * the answer (or uses the keyboard's microphone) and GIV still gets the recording.
  */
 
 type SpeechModule = typeof SpeechModuleValue;
@@ -76,10 +76,10 @@ export const formatDuration = (ms: number) => {
 
 const say = (message: string) => AccessibilityInfo.announceForAccessibility(message);
 
-type Phase = 'idle' | 'starting' | 'recording' | 'transcribing';
+type Phase = 'idle' | 'starting' | 'recording' | 'saving';
 
 /**
- * Recording and transcribing for one answer. `notes` are the answer's recordings so far; new ones are passed to
+ * Recording one spoken answer. `notes` are the answer's recordings so far; new ones are passed to
  * `onNotesChange`, and the text to `onText`.
  */
 export function useVoiceNotes({
@@ -112,38 +112,38 @@ export function useVoiceNotes({
   const [liveElapsed, setLiveElapsed] = useState(0);
   const ticker = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
 
-  /** Uploads a finished recording, puts Gemini's words (or, failing that, the preview's) in the box. */
+  /** Puts the words in the box straight away, then saves the recording for GIV in the background. */
   const process = useCallback(
-    async (uri: string, durationMs: number, previewText: string) => {
-      setPhase('transcribing');
-      say('Turning your recording into text.');
+    async (uri: string, durationMs: number, words: string) => {
+      setPhase('saving');
+      setLive(null);
+      if (words) {
+        latest.current.onText(words);
+        haptic.success();
+        say(`Your words were added to ${fieldLabel}. Check them, and change anything that is wrong.`);
+      }
       try {
-        const result = await api.transcribe(uri, durationMs);
-        const { notes: current, onNotesChange: setNotes, onText: addText } = latest.current;
-        if (result.transcript) {
-          addText(result.transcript);
-          haptic.success();
-          say(`Your words were added to ${fieldLabel}. Check them, and change anything that is wrong.`);
-        }
+        const result = await api.saveVoiceNote(uri, durationMs, words);
+        const { notes: current, onNotesChange: setNotes } = latest.current;
         if (result.voiceNote) setNotes([...current, result.voiceNote]);
         if (result.error) {
-          if (result.voiceNote && previewText) {
-            // Gemini couldn't do it, but the live preview heard something: use that rather than nothing.
-            addText(previewText);
-            const msg = 'We used the quick live text, which can be less accurate. Check it carefully. GIV also gets the recording.';
-            setNotice(msg);
-            say(msg);
-          } else {
-            if (result.voiceNote) setNotice(result.error);
-            else setError(result.error);
-            say(result.error);
-          }
+          setError(result.error);
+          say(result.error);
+        } else if (!words) {
+          const msg = "GIV has your recording, but this phone didn't turn it into words. Please type your answer too, or use your keyboard's microphone.";
+          setNotice(msg);
+          say(msg);
         }
       } catch (e) {
         if (__DEV__) console.warn('Voice note failed', e, (e as { cause?: unknown }).cause);
-        setError(e instanceof ApiError ? e.message : 'We could not send your recording. Please try again, or type your answer.');
+        setError(
+          e instanceof ApiError
+            ? e.message
+            : words
+              ? 'Your words are in the box, but we could not save the recording for GIV. You can still send your answer.'
+              : 'We could not send your recording. Please try again, or type your answer.',
+        );
       } finally {
-        setLive(null);
         setPhase('idle');
       }
     },
@@ -395,36 +395,35 @@ export function RecordingBar({ v, fieldLabel }: { v: VoiceNotesState; fieldLabel
       </View>
       <View style={styles.barActions}>
         <Button variant="ghost" compact icon={XIcon} label="Cancel" onPress={v.cancel} />
-        <Button variant="danger" compact icon={StopIcon} label="Stop" onPress={v.stop} accessibilityHint="Stops recording and turns it into text" />
+        <Button variant="danger" compact icon={StopIcon} label="Stop" onPress={v.stop} accessibilityHint="Stops recording and puts your words in the box" />
       </View>
     </View>
   );
 }
 
 /**
- * The words so far, while recording (and while Gemini checks them). Not announced as they arrive: that would talk
- * over the student. Screen reader users hear the final words when they go into the box.
+ * The words so far, while recording. Not announced as they arrive: that would talk over the student. Screen reader
+ * users hear when the words go into the box.
  */
 export function LivePreview({ v }: { v: VoiceNotesState }) {
   const t = useTheme();
-  if (!v.live || (v.phase !== 'recording' && v.phase !== 'transcribing')) return null;
-  const checking = v.phase === 'transcribing';
+  if (!v.live || v.phase !== 'recording') return null;
   const { final, interim } = v.live;
   return (
     <View style={[styles.preview, { borderColor: t.line, backgroundColor: t.surface }]}>
       <AppText variant="small" muted style={{ fontFamily: font.semibold }}>
-        {checking ? 'Checking your words…' : 'Live preview'}
+        Your words
       </AppText>
       {final || interim ? (
-        <AppText style={checking ? { opacity: 0.7 } : undefined}>
+        <AppText>
           {final}
           {interim ? <AppText color={t.muted}>{`${final ? ' ' : ''}${interim}`}</AppText> : null}
         </AppText>
-      ) : !checking ? (
+      ) : (
         <AppText muted>Start speaking. Your words will appear here.</AppText>
-      ) : null}
+      )}
       <AppText variant="small" muted>
-        {checking ? 'A more careful version is on its way, and will go into the box.' : 'When you stop, a more careful version of your words goes into the box.'}
+        When you stop, these words go into the box for you to check.
       </AppText>
     </View>
   );
@@ -482,8 +481,8 @@ export function VoiceInput({ v, notes, fieldLabel }: { v: VoiceNotesState; notes
           variant="secondary"
           compact
           icon={MicrophoneIcon}
-          label={v.phase === 'transcribing' ? 'Turning it into text…' : v.phase === 'starting' ? 'Starting…' : 'Record your answer'}
-          busy={v.phase === 'transcribing' || v.phase === 'starting'}
+          label={v.phase === 'saving' ? 'Saving your recording…' : v.phase === 'starting' ? 'Starting…' : 'Record your answer'}
+          busy={v.phase === 'saving' || v.phase === 'starting'}
           disabled={v.full}
           accessibilityHint={`Speak instead of typing ${fieldLabel}. GIV also gets the recording.`}
           onPress={v.start}
@@ -492,7 +491,7 @@ export function VoiceInput({ v, notes, fieldLabel }: { v: VoiceNotesState; notes
       <LivePreview v={v} />
       {v.phase === 'idle' && notes.length === 0 ? (
         <AppText variant="small" muted>
-          Speak instead of typing. GIV also gets the recording, in case any words come out wrong.
+          Speak instead of typing. Your words go into the box, and GIV also gets the recording in case any come out wrong.
         </AppText>
       ) : null}
       {v.full && v.phase === 'idle' ? (

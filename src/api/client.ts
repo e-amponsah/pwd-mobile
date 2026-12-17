@@ -48,7 +48,6 @@ export class ApiError extends Error {
 
 const q = <Args extends DefaultFunctionArgs, Result>(name: string) => makeFunctionReference<'query', Args, Result>(name);
 const m = <Args extends DefaultFunctionArgs, Result>(name: string) => makeFunctionReference<'mutation', Args, Result>(name);
-const a = <Args extends DefaultFunctionArgs, Result>(name: string) => makeFunctionReference<'action', Args, Result>(name);
 type None = Record<string, never>;
 
 /** The Convex Auth functions the provider needs. */
@@ -69,9 +68,9 @@ export const fn = {
   createRequest: m<{ request: NewRequest; voiceNoteIds?: string[] }, SupportRequest>('student:createRequest'),
   sendMessage: m<{ id: string; body: string; voiceNoteIds?: string[] }, SupportRequest>('student:sendMessage'),
   withdrawRequest: m<{ id: string }, SupportRequest>('student:withdrawRequest'),
-  // Voice notes: answers spoken instead of typed (the recording goes to GIV; Gemini turns it into text).
+  // Voice notes: answers spoken instead of typed (the recording goes to GIV with the phone's live text).
   voiceUploadUrl: m<None, string>('voice:generateUploadUrl'),
-  transcribe: a<{ storageId: string; durationMs: number }, { voiceNote?: VoiceNote; transcript?: string; error?: string }>('voice:transcribe'),
+  saveVoiceNote: m<{ storageId: string; durationMs: number; transcript?: string }, { voiceNote?: VoiceNote; error?: string }>('voice:save'),
   voiceUrl: q<{ id: string }, string | null>('voice:url'),
   removeVoiceNote: m<{ id: string }, null>('voice:remove'),
   saveExpoPush: m<{ token: string }, null>('notifications:saveExpoPush'),
@@ -124,9 +123,9 @@ export const api = {
 
   /**
    * A spoken answer: upload the recording (a file on the phone, or a blob: URL on the web), then the backend keeps it
-   * for GIV and Gemini turns it into text. Returns the voice note to send with the answer, the text, and/or a message.
+   * for GIV, with the words the phone heard live. Returns the voice note to send with the answer, or a message.
    */
-  transcribe: async (fileUri: string, durationMs: number) => {
+  saveVoiceNote: async (fileUri: string, durationMs: number, transcript: string) => {
     const uploadUrl = await call(() => convex.mutation(fn.voiceUploadUrl, none));
     try {
       const audio = await (await fetch(fileUri)).blob();
@@ -135,8 +134,7 @@ export const api = {
       const res = await fetch(uploadUrl, { method: 'POST', headers: { 'Content-Type': type }, body: audio });
       if (!res.ok) throw new ApiError('We could not upload your recording. Please try again.', res.status);
       const { storageId } = (await res.json()) as { storageId: string };
-      // Gemini can take a while on long recordings, so this isn't cut off at the usual 20 seconds.
-      return await convex.action(fn.transcribe, { storageId, durationMs: Math.round(durationMs) });
+      return await convex.mutation(fn.saveVoiceNote, { storageId, durationMs: Math.round(durationMs), ...(transcript ? { transcript } : {}) });
     } catch (e) {
       if (__DEV__) console.warn('Voice note upload failed', String(e), fileUri.slice(0, 60));
       throw toApiError(e);

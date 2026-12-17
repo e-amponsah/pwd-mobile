@@ -242,7 +242,7 @@ function Composer({ id }: { id: string }) {
           <IconButton
             icon={MicrophoneIcon}
             tone="plain"
-            label={voice.phase === 'transcribing' ? 'Turning your recording into text' : 'Record your reply'}
+            label={voice.phase === 'saving' ? 'Saving your recording' : 'Record your reply'}
             accessibilityHint="Speak instead of typing. GIV also gets the recording."
             onPress={voice.start}
             busy={voice.phase !== 'idle'}
