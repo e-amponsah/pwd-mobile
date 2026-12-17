@@ -74,10 +74,10 @@ App id: `gh.edu.knust.rail.abilityconnect` (Android and iOS).
 
 ```
 src/
-  app/          screens (Expo Router): welcome (first open), (auth)/sign-in, accessibility, (tabs)/ Home · Requests · Me, requests/new, requests/[id], assistant (the "Ask a question" chat), about
+  app/          screens (Expo Router): welcome (first-open introduction: the web home page in steps, then notifications), (auth)/sign-in, accessibility, (tabs)/ Home · Requests · Me, requests/new, requests/[id], about
   api/          client.ts (backend functions, sign-in storage), live.ts (live data), schema.ts (copy of the contract)
   auth/         sign-in (Convex Auth)
-  components/   ui.tsx (text, buttons, fields, cards, badges, notices), VoiceNotes (record your answer), RichText (assistant answers),
+  components/   ui.tsx (text, buttons, fields, cards, badges, notices), VoiceNotes (record your answer),
                 Logo, NotificationsCard, RequestStatusBadge
   content/      options.ts and site.ts (copies of the web portal's labels and GIV office details)
   lib/          notifications, registration rules, dates
@@ -109,6 +109,3 @@ students see the same words on the phone and on the web. Change the master copy 
   same native session saves the recording (WAV) that goes to Gemini and GIV. Gemini's text replaces the preview when
   they stop (the preview is used if Gemini fails). It's a native module, so it needs a new development or EAS build;
   older builds, older Android and the web record without the preview.
-- **Ask a question** (Home): a chat with the assistant, a Gemini chatbot that answers general questions about GIV,
-  support and the app. It can't see the student's records. The conversation is shared with the web portal, can be
-  cleared, and each answer has **Listen**.

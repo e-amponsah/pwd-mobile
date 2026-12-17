@@ -95,15 +95,6 @@ export default function Home() {
         )}
       </View>
 
-      <Section>
-        <ListRow
-          icon={ChatCircleDotsIcon}
-          title="Ask a question"
-          subtitle="Quick answers about GIV, support and this app"
-          onPress={() => router.push('/assistant')}
-        />
-      </Section>
-
       {submitted ? <NotifyBanner /> : null}
 
       {submitted ? (

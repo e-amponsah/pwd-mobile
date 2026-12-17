@@ -4,7 +4,7 @@ import { ConvexReactClient } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import { makeFunctionReference, type DefaultFunctionArgs, type FunctionReference } from 'convex/server';
 import type { ConvexAuthApi, TokenStorage } from '@convex-dev/auth/react';
-import type { ChatMessage, NewRequest, RegistrationRecord, StudentRecord, SupportRequest, VoiceNote } from './schema';
+import type { NewRequest, RegistrationRecord, StudentRecord, SupportRequest, VoiceNote } from './schema';
 
 /*
  * The only place the app talks to the backend (pwd-giv-backend, on Convex). It calls the same functions as the
@@ -74,10 +74,6 @@ export const fn = {
   transcribe: a<{ storageId: string; durationMs: number }, { voiceNote?: VoiceNote; transcript?: string; error?: string }>('voice:transcribe'),
   voiceUrl: q<{ id: string }, string | null>('voice:url'),
   removeVoiceNote: m<{ id: string }, null>('voice:remove'),
-  // The assistant (Gemini chatbot); the conversation is shared with the web portal.
-  chatHistory: q<None, ChatMessage[]>('assistant:history'),
-  askAssistant: a<{ text: string }, ChatMessage>('assistant:send'),
-  clearChat: m<None, null>('assistant:clear'),
   saveExpoPush: m<{ token: string }, null>('notifications:saveExpoPush'),
   removePush: m<{ endpoint: string }, null>('notifications:remove'),
   // Accessibility settings, shared with the web portal (same names and values).
@@ -148,15 +144,6 @@ export const api = {
   },
   voiceUrl: (id: string) => call(() => convex.query(fn.voiceUrl, { id })),
   removeVoiceNote: (id: string) => call(() => convex.mutation(fn.removeVoiceNote, { id })),
-
-  askAssistant: async (text: string) => {
-    try {
-      return await convex.action(fn.askAssistant, { text });
-    } catch (e) {
-      throw toApiError(e);
-    }
-  },
-  clearChat: () => call(() => convex.mutation(fn.clearChat, none)),
 
   withdrawRequest: (id: string) => call(() => convex.mutation(fn.withdrawRequest, { id })),
   saveExpoPush: (token: string) => call(() => convex.mutation(fn.saveExpoPush, { token })),

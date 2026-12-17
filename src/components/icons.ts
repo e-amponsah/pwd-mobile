@@ -37,7 +37,6 @@ export { MapPinIcon } from 'phosphor-react-native/src/icons/MapPin';
 export { MicrophoneIcon } from 'phosphor-react-native/src/icons/Microphone';
 export { PauseIcon } from 'phosphor-react-native/src/icons/Pause';
 export { PlayIcon } from 'phosphor-react-native/src/icons/Play';
-export { SparkleIcon } from 'phosphor-react-native/src/icons/Sparkle';
 export { TrashIcon } from 'phosphor-react-native/src/icons/Trash';
 export { XIcon } from 'phosphor-react-native/src/icons/X';
 export { MinusCircleIcon } from 'phosphor-react-native/src/icons/MinusCircle';
@@ -58,6 +57,14 @@ export { SirenIcon } from 'phosphor-react-native/src/icons/Siren';
 export { UserCircleIcon } from 'phosphor-react-native/src/icons/UserCircle';
 export { WarningCircleIcon } from 'phosphor-react-native/src/icons/WarningCircle';
 export { XLogoIcon } from 'phosphor-react-native/src/icons/XLogo';
+export { ArrowLeftIcon } from 'phosphor-react-native/src/icons/ArrowLeft';
+export { ArrowRightIcon } from 'phosphor-react-native/src/icons/ArrowRight';
+export { BookOpenTextIcon } from 'phosphor-react-native/src/icons/BookOpenText';
+export { DesktopIcon } from 'phosphor-react-native/src/icons/Desktop';
+export { LockKeyIcon } from 'phosphor-react-native/src/icons/LockKey';
+export { PhoneCallIcon } from 'phosphor-react-native/src/icons/PhoneCall';
+export { QuotesIcon } from 'phosphor-react-native/src/icons/Quotes';
+export { UsersThreeIcon } from 'phosphor-react-native/src/icons/UsersThree';
 
 import { BedIcon } from 'phosphor-react-native/src/icons/Bed';
 import { ChalkboardTeacherIcon } from 'phosphor-react-native/src/icons/ChalkboardTeacher';
@@ -66,6 +73,8 @@ import { ExamIcon } from 'phosphor-react-native/src/icons/Exam';
 import { HeadsetIcon } from 'phosphor-react-native/src/icons/Headset';
 import { HeartStraightIcon } from 'phosphor-react-native/src/icons/HeartStraight';
 import { WheelchairIcon } from 'phosphor-react-native/src/icons/Wheelchair';
+
+export { BedIcon, ExamIcon };
 
 /** One icon per kind of support request, used in the request list, the request page and the new-request form. */
 export const categoryIcon: Record<RequestCategory, Icon> = {

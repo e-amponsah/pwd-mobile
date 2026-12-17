@@ -375,20 +375,3 @@ export type SupportRequest = NewRequest & {
 
 // ---------- Saved accessibility preferences (follow the student across devices) ----------
 export type SavedPreferences = Record<string, string>;
-
-// ---------- Assistant (the Gemini chatbot) ----------
-// Answers general questions about the GIV Office and the portal. It can't see or change the student's records.
-
-export const CHAT_MESSAGE_MAX = 1000;
-export const chatInputSchema = z
-  .string()
-  .trim()
-  .min(1, 'Type a question first.')
-  .max(CHAT_MESSAGE_MAX, `Keep your question under ${CHAT_MESSAGE_MAX.toLocaleString('en-GB')} characters.`);
-
-export type ChatMessage = {
-  id: string;
-  role: 'student' | 'assistant';
-  text: string;
-  at: string;
-};
