@@ -34,6 +34,12 @@ export { InstagramLogoIcon } from 'phosphor-react-native/src/icons/InstagramLogo
 export { ListChecksIcon } from 'phosphor-react-native/src/icons/ListChecks';
 export { LightningIcon } from 'phosphor-react-native/src/icons/Lightning';
 export { MapPinIcon } from 'phosphor-react-native/src/icons/MapPin';
+export { MicrophoneIcon } from 'phosphor-react-native/src/icons/Microphone';
+export { PauseIcon } from 'phosphor-react-native/src/icons/Pause';
+export { PlayIcon } from 'phosphor-react-native/src/icons/Play';
+export { SparkleIcon } from 'phosphor-react-native/src/icons/Sparkle';
+export { TrashIcon } from 'phosphor-react-native/src/icons/Trash';
+export { XIcon } from 'phosphor-react-native/src/icons/X';
 export { MinusCircleIcon } from 'phosphor-react-native/src/icons/MinusCircle';
 export { NotePencilIcon } from 'phosphor-react-native/src/icons/NotePencil';
 export { PaperPlaneRightIcon } from 'phosphor-react-native/src/icons/PaperPlaneRight';

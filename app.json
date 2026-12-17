@@ -41,6 +41,13 @@
       ],
       "expo-secure-store",
       [
+        "expo-audio",
+        {
+          "microphonePermission": "Ability Connect uses the microphone so you can speak your answers instead of typing. The GIV Office receives the recording with your answer.",
+          "enableBackgroundPlayback": false
+        }
+      ],
+      [
         "expo-notifications",
         {
           "icon": "./assets/images/notification-icon.png",

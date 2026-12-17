@@ -58,6 +58,29 @@ export const DOCUMENT_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'im
 export const DOCUMENT_MAX_BYTES = 10 * 1024 * 1024;
 export const DOCUMENT_MAX_FILES = 3;
 
+/**
+ * Voice notes: when a student speaks an answer instead of typing it, the recording is kept and Gemini turns it into
+ * text for the field. GIV staff can play the recording in case the text is wrong. Types are what browsers
+ * (MediaRecorder: WebM/Opus, or MP4/AAC on Safari) and the Expo app (M4A/AAC) record.
+ */
+export const VOICE_NOTE_TYPES = [
+  'audio/webm',
+  'audio/ogg',
+  'audio/mp4',
+  'audio/m4a',
+  'audio/x-m4a',
+  'audio/aac',
+  'audio/mpeg',
+  'audio/mp3',
+  'audio/wav',
+  'audio/x-wav',
+] as const;
+export const VOICE_NOTE_MAX_BYTES = 10 * 1024 * 1024;
+export const VOICE_NOTE_MAX_SECONDS = 300;
+/** Recordings on one registration, one request or one reply. */
+export const VOICE_NOTE_MAX_PER_REGISTRATION = 20;
+export const VOICE_NOTE_MAX_PER_MESSAGE = 5;
+
 export const ACADEMIC_SUPPORT = [
   'lecture_notes_early',
   'lecture_recordings',
@@ -182,6 +205,20 @@ export const documentFileSchema = z.object({
 });
 export type DocumentFile = z.infer<typeof documentFileSchema>;
 
+/**
+ * A recording the student made instead of typing. `id` comes from `voice:transcribe`; the server checks the student
+ * owns it and fills in the rest from its own records (never what the app claims).
+ */
+export const voiceNoteSchema = z.object({
+  id: z.string().min(1).max(100),
+  /** The registration answer it was spoken into, as a path, e.g. "support.examsOther". */
+  field: z.string().max(60).optional(),
+  durationMs: z.number().int().nonnegative(),
+  /** What Gemini heard. The student may have edited the text in the field afterwards. */
+  transcript: z.string().max(10_000).optional(),
+});
+export type VoiceNote = z.infer<typeof voiceNoteSchema>;
+
 export const disabilitySchema = z
   .object({
     functions: z.partialRecord(z.enum(FUNCTION_AREAS), z.enum(DIFFICULTY_LEVELS)),
@@ -246,6 +283,11 @@ export const registrationSchema = z.object({
   support: supportSchema,
   emergency: emergencySchema,
   consent: consentSchema,
+  /** Recordings behind spoken answers (optional). */
+  voiceNotes: z
+    .array(voiceNoteSchema)
+    .max(VOICE_NOTE_MAX_PER_REGISTRATION, `You can attach up to ${VOICE_NOTE_MAX_PER_REGISTRATION} recordings`)
+    .optional(),
 });
 
 export type ContactInfo = z.infer<typeof contactSchema>;
@@ -257,8 +299,8 @@ export type RegistrationData = z.infer<typeof registrationSchema>;
 
 /** A draft may be partly filled. */
 export type RegistrationDraft = {
-  [K in keyof RegistrationData]?: Partial<RegistrationData[K]>;
-};
+  [K in Exclude<keyof RegistrationData, 'voiceNotes'>]?: Partial<RegistrationData[K]>;
+} & { voiceNotes?: VoiceNote[] };
 
 // ---------- Status lifecycle (GIV admin moves a record through these) ----------
 
@@ -316,6 +358,8 @@ export type RequestMessage = {
   author?: string; // GIV officer's name
   body: string;
   at: string;
+  /** Recordings the student spoke this reply with (only when there are some). */
+  voiceNotes?: VoiceNote[];
 };
 
 export type SupportRequest = NewRequest & {
@@ -325,7 +369,26 @@ export type SupportRequest = NewRequest & {
   createdAt: string;
   updatedAt: string;
   messages: RequestMessage[];
+  /** Recordings the student spoke the details with (only when there are some). */
+  voiceNotes?: VoiceNote[];
 };
 
 // ---------- Saved accessibility preferences (follow the student across devices) ----------
 export type SavedPreferences = Record<string, string>;
+
+// ---------- Assistant (the Gemini chatbot) ----------
+// Answers general questions about the GIV Office and the portal. It can't see or change the student's records.
+
+export const CHAT_MESSAGE_MAX = 1000;
+export const chatInputSchema = z
+  .string()
+  .trim()
+  .min(1, 'Type a question first.')
+  .max(CHAT_MESSAGE_MAX, `Keep your question under ${CHAT_MESSAGE_MAX.toLocaleString('en-GB')} characters.`);
+
+export type ChatMessage = {
+  id: string;
+  role: 'student' | 'assistant';
+  text: string;
+  at: string;
+};

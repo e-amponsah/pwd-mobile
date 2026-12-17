@@ -4,7 +4,7 @@ import { ConvexReactClient } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import { makeFunctionReference, type DefaultFunctionArgs, type FunctionReference } from 'convex/server';
 import type { ConvexAuthApi, TokenStorage } from '@convex-dev/auth/react';
-import type { NewRequest, RegistrationRecord, StudentRecord, SupportRequest } from './schema';
+import type { ChatMessage, NewRequest, RegistrationRecord, StudentRecord, SupportRequest, VoiceNote } from './schema';
 
 /*
  * The only place the app talks to the backend (pwd-giv-backend, on Convex). It calls the same functions as the
@@ -48,6 +48,7 @@ export class ApiError extends Error {
 
 const q = <Args extends DefaultFunctionArgs, Result>(name: string) => makeFunctionReference<'query', Args, Result>(name);
 const m = <Args extends DefaultFunctionArgs, Result>(name: string) => makeFunctionReference<'mutation', Args, Result>(name);
+const a = <Args extends DefaultFunctionArgs, Result>(name: string) => makeFunctionReference<'action', Args, Result>(name);
 type None = Record<string, never>;
 
 /** The Convex Auth functions the provider needs. */
@@ -65,9 +66,18 @@ export const fn = {
   confirmNeeds: m<None, RegistrationRecord>('student:confirmNeeds'),
   listRequests: q<None, SupportRequest[]>('student:listMyRequests'),
   getRequest: q<{ id: string }, SupportRequest>('student:getMyRequest'),
-  createRequest: m<{ request: NewRequest }, SupportRequest>('student:createRequest'),
-  sendMessage: m<{ id: string; body: string }, SupportRequest>('student:sendMessage'),
+  createRequest: m<{ request: NewRequest; voiceNoteIds?: string[] }, SupportRequest>('student:createRequest'),
+  sendMessage: m<{ id: string; body: string; voiceNoteIds?: string[] }, SupportRequest>('student:sendMessage'),
   withdrawRequest: m<{ id: string }, SupportRequest>('student:withdrawRequest'),
+  // Voice notes: answers spoken instead of typed (the recording goes to GIV; Gemini turns it into text).
+  voiceUploadUrl: m<None, string>('voice:generateUploadUrl'),
+  transcribe: a<{ storageId: string; durationMs: number }, { voiceNote?: VoiceNote; transcript?: string; error?: string }>('voice:transcribe'),
+  voiceUrl: q<{ id: string }, string | null>('voice:url'),
+  removeVoiceNote: m<{ id: string }, null>('voice:remove'),
+  // The assistant (Gemini chatbot); the conversation is shared with the web portal.
+  chatHistory: q<None, ChatMessage[]>('assistant:history'),
+  askAssistant: a<{ text: string }, ChatMessage>('assistant:send'),
+  clearChat: m<None, null>('assistant:clear'),
   saveExpoPush: m<{ token: string }, null>('notifications:saveExpoPush'),
   removePush: m<{ endpoint: string }, null>('notifications:remove'),
   // Accessibility settings, shared with the web portal (same names and values).
@@ -103,10 +113,51 @@ async function call<T>(run: () => Promise<T>): Promise<T> {
 
 const none = {} as None;
 
+/** Phones record .m4a (AAC in MP4); the web records WebM. */
+function audioTypeFor(uri: string) {
+  const ext = /\.(\w+)(?:\?|$)/.exec(uri)?.[1]?.toLowerCase();
+  return ext === 'webm' ? 'audio/webm' : ext === 'aac' ? 'audio/aac' : ext === 'wav' ? 'audio/wav' : 'audio/mp4';
+}
+
 export const api = {
   confirmNeeds: () => call(() => convex.mutation(fn.confirmNeeds, none)),
-  createRequest: (request: NewRequest) => call(() => convex.mutation(fn.createRequest, { request })),
-  sendMessage: (id: string, body: string) => call(() => convex.mutation(fn.sendMessage, { id, body })),
+  createRequest: (request: NewRequest, voiceNoteIds?: string[]) =>
+    call(() => convex.mutation(fn.createRequest, { request, ...(voiceNoteIds?.length ? { voiceNoteIds } : {}) })),
+  sendMessage: (id: string, body: string, voiceNoteIds?: string[]) =>
+    call(() => convex.mutation(fn.sendMessage, { id, body, ...(voiceNoteIds?.length ? { voiceNoteIds } : {}) })),
+
+  /**
+   * A spoken answer: upload the recording (a file on the phone, or a blob: URL on the web), then the backend keeps it
+   * for GIV and Gemini turns it into text. Returns the voice note to send with the answer, the text, and/or a message.
+   */
+  transcribe: async (fileUri: string, durationMs: number) => {
+    const uploadUrl = await call(() => convex.mutation(fn.voiceUploadUrl, none));
+    try {
+      const audio = await (await fetch(fileUri)).blob();
+      // On the web the recording is a blob: URL with its own type; on phones, go by the file's extension.
+      const type = /^(blob|data):/.test(fileUri) ? audio.type || 'audio/webm' : audioTypeFor(fileUri);
+      const res = await fetch(uploadUrl, { method: 'POST', headers: { 'Content-Type': type }, body: audio });
+      if (!res.ok) throw new ApiError('We could not upload your recording. Please try again.', res.status);
+      const { storageId } = (await res.json()) as { storageId: string };
+      // Gemini can take a while on long recordings, so this isn't cut off at the usual 20 seconds.
+      return await convex.action(fn.transcribe, { storageId, durationMs: Math.round(durationMs) });
+    } catch (e) {
+      if (__DEV__) console.warn('Voice note upload failed', String(e), fileUri.slice(0, 60));
+      throw toApiError(e);
+    }
+  },
+  voiceUrl: (id: string) => call(() => convex.query(fn.voiceUrl, { id })),
+  removeVoiceNote: (id: string) => call(() => convex.mutation(fn.removeVoiceNote, { id })),
+
+  askAssistant: async (text: string) => {
+    try {
+      return await convex.action(fn.askAssistant, { text });
+    } catch (e) {
+      throw toApiError(e);
+    }
+  },
+  clearChat: () => call(() => convex.mutation(fn.clearChat, none)),
+
   withdrawRequest: (id: string) => call(() => convex.mutation(fn.withdrawRequest, { id })),
   saveExpoPush: (token: string) => call(() => convex.mutation(fn.saveExpoPush, { token })),
   removePush: (endpoint: string) => call(() => convex.mutation(fn.removePush, { endpoint })),

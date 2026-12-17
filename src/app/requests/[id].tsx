@@ -6,9 +6,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ReadAloud } from '@/a11y/ReadAloud';
 import { api, ApiError, fn } from '@/api/client';
 import { useLive } from '@/api/live';
-import { CalendarBlankIcon, categoryIcon, LightningIcon, PaperPlaneRightIcon, PlusIcon, type Icon } from '@/components/icons';
+import { CalendarBlankIcon, categoryIcon, LightningIcon, MicrophoneIcon, PaperPlaneRightIcon, PlusIcon, type Icon } from '@/components/icons';
 import { RequestStatusBadge } from '@/components/RequestStatusBadge';
 import { AppText, Button, IconButton, Loading, Notice, TextLink } from '@/components/ui';
+import { formatDuration, PlayRecording, RecordingBar, useVoiceNotes, VoiceNoteList } from '@/components/VoiceNotes';
+import { VOICE_NOTE_MAX_PER_MESSAGE, type VoiceNote } from '@/api/schema';
 import { labelOf, requestCategoryLabels, urgencyLabels } from '@/content/options';
 import { formatDate, formatDateTime } from '@/lib/dates';
 import { haptic } from '@/lib/haptics';
@@ -92,9 +94,9 @@ export default function RequestDetail() {
         </View>
 
         <View style={{ gap: space.md }}>
-          <Message from="student" author="You" at={req.createdAt} body={req.details} />
+          <Message from="student" author="You" at={req.createdAt} body={req.details} voiceNotes={req.voiceNotes} />
           {req.messages.map((m) => (
-            <Message key={m.id} from={m.from} author={m.from === 'giv' ? (m.author ?? 'GIV Office') : 'You'} at={m.at} body={m.body} />
+            <Message key={m.id} from={m.from} author={m.from === 'giv' ? (m.author ?? 'GIV Office') : 'You'} at={m.at} body={m.body} voiceNotes={m.voiceNotes} />
           ))}
           {req.messages.every((m) => m.from !== 'giv') && !closed ? (
             <AppText variant="small" muted style={{ textAlign: 'center' }}>
@@ -130,30 +132,49 @@ function Chip({ icon: I, label, a11y }: { icon: Icon; label: string; a11y?: stri
   );
 }
 
-function Message({ from, author, at, body }: { from: 'student' | 'giv'; author: string; at: string; body: string }) {
+function Message({
+  from,
+  author,
+  at,
+  body,
+  voiceNotes,
+}: {
+  from: 'student' | 'giv';
+  author: string;
+  at: string;
+  body: string;
+  voiceNotes?: VoiceNote[];
+}) {
   const t = useTheme();
   const mine = from === 'student';
   return (
-    <View
-      accessible
-      accessibilityLabel={`${mine ? 'You' : author}, ${formatDateTime(at)}. ${body}`}
-      style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '86%', gap: 4 }}
-    >
-      {!mine ? (
-        <AppText variant="caption" color={t.primary} style={{ fontFamily: font.semibold, marginLeft: space.sm }}>
-          {author}
-        </AppText>
-      ) : null}
-      <View
-        style={[
-          styles.bubble,
-          mine
-            ? { backgroundColor: t.primary, borderBottomRightRadius: 6 }
-            : { backgroundColor: t.surface, borderBottomLeftRadius: 6, borderWidth: StyleSheet.hairlineWidth, borderColor: t.line },
-        ]}
-      >
-        <AppText color={mine ? t.onPrimary : t.ink}>{body}</AppText>
+    <View style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '86%', gap: 4 }}>
+      <View accessible accessibilityLabel={`${mine ? 'You' : author}, ${formatDateTime(at)}. ${body}`} style={{ gap: 4 }}>
+        {!mine ? (
+          <AppText variant="caption" color={t.primary} style={{ fontFamily: font.semibold, marginLeft: space.sm }}>
+            {author}
+          </AppText>
+        ) : null}
+        <View
+          style={[
+            styles.bubble,
+            mine
+              ? { backgroundColor: t.primary, borderBottomRightRadius: 6 }
+              : { backgroundColor: t.surface, borderBottomLeftRadius: 6, borderWidth: StyleSheet.hairlineWidth, borderColor: t.line },
+          ]}
+        >
+          <AppText color={mine ? t.onPrimary : t.ink}>{body}</AppText>
+        </View>
       </View>
+      {voiceNotes?.map((n, i) => (
+        <View key={n.id} style={[styles.recording, { alignSelf: mine ? 'flex-end' : 'flex-start', backgroundColor: t.surface, borderColor: t.line }]}>
+          <MicrophoneIcon size={16} color={t.primary} weight="duotone" />
+          <AppText variant="small" muted style={{ fontVariant: ['tabular-nums'] }}>
+            Your recording · {formatDuration(n.durationMs)}
+          </AppText>
+          <PlayRecording id={n.id} label={`your recording ${i + 1}, ${formatDuration(n.durationMs)}`} />
+        </View>
+      ))}
       <AppText variant="caption" muted style={{ alignSelf: mine ? 'flex-end' : 'flex-start', marginHorizontal: space.sm }}>
         {formatDateTime(at)}
       </AppText>
@@ -168,13 +189,22 @@ function Composer({ id }: { id: string }) {
   const [body, setBody] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [voiceNotes, setVoiceNotes] = useState<VoiceNote[]>([]);
+  const voice = useVoiceNotes({
+    notes: voiceNotes,
+    onNotesChange: setVoiceNotes,
+    onText: (words) => setBody((cur) => (cur.trim() ? `${cur.trimEnd()}${/[.!?]$/.test(cur.trim()) ? '' : '.'} ${words}` : words)),
+    fieldLabel: 'your reply',
+    max: VOICE_NOTE_MAX_PER_MESSAGE,
+  });
   const send = async () => {
     if (!body.trim()) return setError('Write a message before sending.');
     setBusy(true);
     setError('');
     try {
-      await api.sendMessage(id, body);
+      await api.sendMessage(id, body, voiceNotes.map((n) => n.id));
       setBody('');
+      setVoiceNotes([]);
       haptic.success();
       AccessibilityInfo.announceForAccessibility('Message sent.');
     } catch (e) {
@@ -190,22 +220,36 @@ function Composer({ id }: { id: string }) {
           {error}
         </AppText>
       ) : null}
-      <View style={styles.composer}>
-        <TextInput
-          accessibilityLabel="Reply to GIV"
-          placeholder="Reply to GIV"
-          placeholderTextColor={t.muted}
-          value={body}
-          onChangeText={(v) => {
-            setBody(v);
-            if (error) setError('');
-          }}
-          multiline
-          maxLength={3000}
-          style={[text(styles.input), { backgroundColor: t.canvas, borderColor: error ? t.danger : t.line, color: t.ink }, t.high && { borderWidth: 1.5 }]}
-        />
-        <IconButton icon={PaperPlaneRightIcon} label="Send message" onPress={() => void send()} busy={busy} disabled={!body.trim()} />
-      </View>
+      <VoiceNoteList v={voice} notes={voiceNotes} fieldLabel="your reply" />
+      {voice.phase === 'recording' ? (
+        <RecordingBar v={voice} fieldLabel="your reply" />
+      ) : (
+        <View style={styles.composer}>
+          <TextInput
+            accessibilityLabel="Reply to GIV"
+            placeholder="Reply to GIV"
+            placeholderTextColor={t.muted}
+            value={body}
+            onChangeText={(v) => {
+              setBody(v);
+              if (error) setError('');
+            }}
+            multiline
+            maxLength={3000}
+            style={[text(styles.input), { backgroundColor: t.canvas, borderColor: error ? t.danger : t.line, color: t.ink }, t.high && { borderWidth: 1.5 }]}
+          />
+          <IconButton
+            icon={MicrophoneIcon}
+            tone="plain"
+            label={voice.phase === 'transcribing' ? 'Turning your recording into text' : 'Record your reply'}
+            accessibilityHint="Speak instead of typing. GIV also gets the recording."
+            onPress={voice.start}
+            busy={voice.phase !== 'idle'}
+            disabled={voice.full}
+          />
+          <IconButton icon={PaperPlaneRightIcon} label="Send message" onPress={() => void send()} busy={busy} disabled={!body.trim() || voice.phase !== 'idle'} />
+        </View>
+      )}
     </View>
   );
 }
@@ -243,6 +287,7 @@ const styles = StyleSheet.create({
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: radius.pill, borderWidth: 1, paddingHorizontal: space.md, paddingVertical: 6 },
   rule: { borderTopWidth: StyleSheet.hairlineWidth, alignItems: 'center', marginVertical: space.xs },
   ruleText: { marginTop: -10, paddingHorizontal: space.md },
+  recording: { flexDirection: 'row', alignItems: 'center', gap: space.sm, borderWidth: 1, borderRadius: radius.pill, paddingLeft: space.md, paddingRight: space.xs },
   bubble: { borderRadius: radius.lg, paddingHorizontal: space.lg, paddingVertical: space.md },
   bar: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: space.lg, paddingTop: space.md },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, width: '100%', maxWidth: 680, alignSelf: 'center' },

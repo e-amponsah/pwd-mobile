@@ -74,10 +74,11 @@ App id: `gh.edu.knust.rail.abilityconnect` (Android and iOS).
 
 ```
 src/
-  app/          screens (Expo Router): welcome (first open), (auth)/sign-in, accessibility, (tabs)/ Home · Requests · Me, requests/new, requests/[id], about
+  app/          screens (Expo Router): welcome (first open), (auth)/sign-in, accessibility, (tabs)/ Home · Requests · Me, requests/new, requests/[id], assistant (the "Ask a question" chat), about
   api/          client.ts (backend functions, sign-in storage), live.ts (live data), schema.ts (copy of the contract)
   auth/         sign-in (Convex Auth)
-  components/   ui.tsx (text, buttons, fields, cards, badges, notices), Logo, NotificationsCard, RequestStatusBadge
+  components/   ui.tsx (text, buttons, fields, cards, badges, notices), VoiceNotes (record your answer), RichText (assistant answers),
+                Logo, NotificationsCard, RequestStatusBadge
   content/      options.ts and site.ts (copies of the web portal's labels and GIV office details)
   lib/          notifications, registration rules, dates
   theme.ts      colours (light and dark), spacing
@@ -99,4 +100,11 @@ students see the same words on the phone and on the web. Change the master copy 
   Saved on the phone and, once signed in, to the student's account (`student:savePreferences`), so they apply on
   the web too. Settings changed on the phone before signing in win over the account's.
 - **Listen** (read aloud) on Home and on each request, with the phone's own voice (`expo-speech`, no permission).
-- Speaking instead of typing uses the microphone on the phone's keyboard, so the app needs no microphone permission.
+- **Record your answer** on a new request and in replies (`src/components/VoiceNotes.tsx`, `expo-audio`): the
+  student speaks, the backend turns the recording into text with Google Gemini, and the words are added to the box to
+  check. The recording goes to GIV with the answer (staff can listen if the words come out wrong), and the student
+  can play or delete it. This needs the **microphone permission**, so the app must be rebuilt (a new development or
+  EAS build) after pulling this change; Expo Go already has it. The phone keyboard's own dictation still works too.
+- **Ask a question** (Home): a chat with the assistant, a Gemini chatbot that answers general questions about GIV,
+  support and the app. It can't see the student's records. The conversation is shared with the web portal, can be
+  cleared, and each answer has **Listen**.

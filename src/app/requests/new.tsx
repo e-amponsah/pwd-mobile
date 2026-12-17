@@ -3,9 +3,10 @@ import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'rea
 import { router, useLocalSearchParams } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { api, ApiError } from '@/api/client';
-import { newRequestSchema, type NewRequest } from '@/api/schema';
+import { newRequestSchema, VOICE_NOTE_MAX_PER_MESSAGE, type NewRequest, type VoiceNote } from '@/api/schema';
 import { categoryIcon, CheckCircleIcon, PaperPlaneTiltIcon } from '@/components/icons';
 import { AppText, Button, FieldError, Notice, Screen, Segmented, TextField } from '@/components/ui';
+import { useVoiceNotes, VoiceInput } from '@/components/VoiceNotes';
 import { options, urgencyLabels } from '@/content/options';
 import { haptic } from '@/lib/haptics';
 import { font, radius, space, useTheme } from '@/theme';
@@ -37,6 +38,14 @@ export default function NewRequestScreen() {
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [voiceNotes, setVoiceNotes] = useState<VoiceNote[]>([]);
+  const voice = useVoiceNotes({
+    notes: voiceNotes,
+    onNotesChange: setVoiceNotes,
+    onText: (words) => setDetails((cur) => (cur.trim() ? `${cur.trimEnd()}${/[.!?]$/.test(cur.trim()) ? '' : '.'} ${words}` : words)),
+    fieldLabel: 'What do you need?',
+    max: VOICE_NOTE_MAX_PER_MESSAGE,
+  });
 
   async function submit() {
     setFormError('');
@@ -53,7 +62,7 @@ export default function NewRequestScreen() {
     }
     setBusy(true);
     try {
-      const created = await api.createRequest(parsed.data);
+      const created = await api.createRequest(parsed.data, voiceNotes.map((n) => n.id));
       haptic.success();
       router.replace({ pathname: '/requests/[id]', params: { id: created.id, justCreated: '1' } });
     } catch (e) {
@@ -71,7 +80,7 @@ export default function NewRequestScreen() {
     >
       <Screen
         edges={[]}
-        footer={<Button icon={PaperPlaneTiltIcon} label={busy ? 'Sending…' : 'Send to the GIV Office'} busy={busy} onPress={submit} />}
+        footer={<Button icon={PaperPlaneTiltIcon} label={busy ? 'Sending…' : 'Send to the GIV Office'} busy={busy} disabled={voice.phase !== 'idle'} onPress={submit} />}
       >
         <AppText muted>An officer will reply in the app, and contact you the way you asked in your registration.</AppText>
         {formError ? <Notice tone="error">{formError}</Notice> : null}
@@ -95,6 +104,7 @@ export default function NewRequestScreen() {
           maxLength={3000}
           error={errors.details}
         />
+        <VoiceInput v={voice} notes={voiceNotes} fieldLabel="What do you need?" />
 
         <View style={{ gap: space.sm }}>
           <AppText variant="label">How soon do you need this?</AppText>

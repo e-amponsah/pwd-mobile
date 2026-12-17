@@ -119,6 +119,7 @@ function Routes() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="requests/new" options={{ title: 'New request', presentation: 'modal', animation: reduceMotion ? 'none' : undefined }} />
         <Stack.Screen name="requests/[id]" options={{ title: 'Request' }} />
+        <Stack.Screen name="assistant" options={{ title: 'Ask a question' }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="welcome" options={{ headerShown: false, animation: reduceMotion ? 'none' : 'fade' }} />
